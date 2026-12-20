@@ -403,7 +403,7 @@ function renderTesta() {
   $('titolo').textContent = t.nome || 'Torneo';
   const attivi = t.atleti.filter(a => a.stato !== 'ritirato').length;
   const data = t.data ? new Date(t.data + 'T12:00').toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
-  $('meta').textContent = [data, `Turno ${t.turni.length} di ${t.cfg.turni}`, `${attivi} atleti`, `${t.cfg.tavoli} tavoli`, `al meglio di ${t.cfg.bestOf} set`].filter(Boolean).join(' · ');
+  $('meta').textContent = [data, t.turni.length ? `Turno ${t.turni.length} di ${t.cfg.turni}` : `${t.cfg.turni} turni, non ancora iniziato`, `${attivi} atleti`, `${t.cfg.tavoli} tavoli`, `al meglio di ${t.cfg.bestOf} set`].filter(Boolean).join(' · ');
   const lista = Object.values(S.tornei).sort((a, b) => (b.aggiornato || 0) - (a.aggiornato || 0));
   $('selTorneo').innerHTML = lista.map(x => `<option value="${esc(x.id)}" ${x.id === t.id ? 'selected' : ''}>${esc(x.nome || 'Torneo')}</option>`).join('');
   $('notaEsempio').hidden = !t.esempio;
@@ -892,14 +892,14 @@ function renderOnline() {
         <div id="qrGrande" style="background:#fff;padding:8px;border-radius:8px">${Comune.qrSvg(url, 200)}</div>
         <div style="flex:1;min-width:240px"><p style="margin-top:0"><b>Link per i partecipanti</b><br><a href="${esc(url)}" target="_blank" rel="noopener" style="overflow-wrap:anywhere">${esc(url)}</a></p>
         <div class="row"><button id="btnCopiaLink">Copia link</button><button id="btnStampaQR">Stampa QR da appendere</button></div>
-        <p class="note">Il QR apre turni, classifica e giocatori. Per modificare il proprio profilo ogni atleta usa il suo foglietto personale.</p></div>
+        <p class="note">Il QR è uguale per tutti: apre turni, classifica e giocatori. Nella scheda “Profilo” ogni atleta sceglie il suo nome e, con il codice personale che gli comunichi tu, crea o modifica nickname, avatar e motto.</p></div>
       </div>` : ''}
     </div>
     ${t.online ? `<h3 style="font-size:24px;margin:20px 0 8px">Codici personali</h3>
-      <p class="sub">Ogni atleta riceve un foglietto con il suo codice e un QR che apre direttamente il suo profilo. ${senza ? `<b>${senza} atleti senza codice.</b>` : 'Tutti gli atleti hanno un codice.'}</p>
-      <div class="row" style="margin-bottom:12px">${senza ? `<button class="pri" id="btnCodici">Genera ${senza} codici</button>` : ''}<button id="btnStampaCodici" ${Object.keys(codici).length ? '' : 'disabled'}>Stampa foglietti</button></div>
+      <p class="sub">Comunica a ogni atleta il suo codice: a voce al check-in, con un messaggio (“Copia messaggio” lo prepara con link e codice) o, se preferisci, con i foglietti stampati. ${senza ? `<b>${senza} atleti senza codice.</b>` : 'Tutti gli atleti hanno un codice.'}</p>
+      <div class="row" style="margin-bottom:12px">${senza ? `<button class="pri" id="btnCodici">Genera ${senza} codici</button>` : ''}<button id="btnCopiaCodici" ${Object.keys(codici).length ? '' : 'disabled'}>Copia elenco codici</button><button id="btnStampaCodici" ${Object.keys(codici).length ? '' : 'disabled'}>Stampa foglietti (facoltativo)</button></div>
       <div class="scroll"><table><thead><tr><th>Atleta</th><th>Codice</th><th>Profilo</th><th></th></tr></thead><tbody id="tabCodici">
-      ${t.atleti.map(a => `<tr data-a="${esc(a.id)}"><td>${esc(a.nome)}</td><td><code style="font-size:17px;letter-spacing:.08em">${esc(codici[a.id] || '—')}</code></td><td class="prof" data-a="${esc(a.id)}">…</td><td><button data-act="rigenera">${codici[a.id] ? 'Nuovo codice' : 'Genera'}</button></td></tr>`).join('')}
+      ${t.atleti.map(a => `<tr data-a="${esc(a.id)}"><td>${esc(a.nome)}</td><td><code style="font-size:17px;letter-spacing:.08em">${esc(codici[a.id] || '—')}</code></td><td class="prof" data-a="${esc(a.id)}">…</td><td style="white-space:nowrap">${codici[a.id] ? '<button data-act="copiaMsg">Copia messaggio</button> ' : ''}<button data-act="rigenera">${codici[a.id] ? 'Nuovo codice' : 'Genera'}</button></td></tr>`).join('')}
       </tbody></table></div>` : ''}`}`;
   $('btnLogout').addEventListener('click', () => sb.auth.signOut());
   if (t.esempio) return;
@@ -916,18 +916,28 @@ function renderOnline() {
   });
   if (!t.online) return;
   $('btnCopiaLink').addEventListener('click', async e => { try { await navigator.clipboard.writeText(url); e.target.textContent = 'Copiato'; } catch (err) { avvisa('Copia non riuscita', url); } });
-  $('btnStampaQR').addEventListener('click', () => stampa(`<div class="poster"><h1>${esc(t.nome)}</h1><p>Inquadra per vedere turni e classifica in diretta</p>${Comune.qrSvg(url, 420)}<p class="u">${esc(url)}</p></div>`));
+  $('btnStampaQR').addEventListener('click', () => stampa(`<div class="poster"><h1>${esc(t.nome)}</h1><p>Inquadra per turni e classifica in diretta e per creare il tuo profilo con il codice personale</p>${Comune.qrSvg(url, 420)}<p class="u">${esc(url)}</p></div>`));
   $('btnCodici')?.addEventListener('click', () => { t.codici = t.codici || {}; for (const a of t.atleti) if (!t.codici[a.id]) t.codici[a.id] = Comune.nuovoCodice(); salva(); renderOnline(); });
   $('btnStampaCodici').addEventListener('click', () => {
     const seed = Engine.seedIndex(t);
     const lista = [...t.atleti].filter(a => codici[a.id]).sort((x, y) => x.nome.localeCompare(y.nome));
     stampa(`<div class="slips">${lista.map(a => `<div class="slip">${Comune.qrSvg(Comune.urlPubblico(t.id, { a: a.id, c: codici[a.id] }), 130)}<div><b>${esc(a.nome)}</b><span>${esc(t.nome)}</span><span>Il tuo codice</span><code>${esc(codici[a.id])}</code><small>Inquadra il QR per scegliere nickname, avatar e motto. Tienilo per te.</small></div></div>`).join('')}</div>`);
   });
+  const copia = async (testo, btn) => { try { await navigator.clipboard.writeText(testo); const v = btn.textContent; btn.textContent = 'Copiato'; setTimeout(() => { btn.textContent = v; }, 1500); } catch (err) { avvisa('Copia non riuscita', testo); } };
+  $('btnCopiaCodici').addEventListener('click', e => {
+    const lista = [...t.atleti].filter(a => codici[a.id]).sort((x, y) => x.nome.localeCompare(y.nome));
+    copia(`${t.nome} · codici personali\n${url}\n\n${lista.map(a => `${a.nome}: ${codici[a.id]}`).join('\n')}`, e.target);
+  });
   $('tabCodici').addEventListener('click', async e => {
     const b = e.target.closest('[data-act]'); if (!b) return;
     const a = b.closest('[data-a]').dataset.a;
+    if (b.dataset.act === 'copiaMsg') {
+      const at = t.atleti.find(x => x.id === a);
+      copia(`Ciao ${at.nome}! Turni e classifica di “${t.nome}” sono qui: ${url}\nPer il tuo profilo apri “Profilo”, scegli il tuo nome e inserisci il codice ${codici[a]}`, b);
+      return;
+    }
     if (b.dataset.act === 'rigenera') {
-      if (codici[a]) { const ok = await chiedi('Dare un nuovo codice?', '<p>Il vecchio codice e il suo QR smetteranno di funzionare. Ristampa il foglietto per questo atleta.</p>', [{ t: 'Annulla' }, { t: 'Nuovo codice', cls: 'pri' }]); if (ok !== 1) return; }
+      if (codici[a]) { const ok = await chiedi('Dare un nuovo codice?', '<p>Il vecchio codice (e il QR del foglietto, se l\'hai stampato) smetterà di funzionare. Ricordati di comunicare il nuovo codice all\'atleta.</p>', [{ t: 'Annulla' }, { t: 'Nuovo codice', cls: 'pri' }]); if (ok !== 1) return; }
       t.codici = t.codici || {}; t.codici[a] = Comune.nuovoCodice(); salva(); renderOnline();
     }
     if (b.dataset.act === 'cancProf') {

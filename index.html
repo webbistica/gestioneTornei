@@ -20,6 +20,9 @@ h1,h2,h3{font-family:"Barlow Semi Condensed",Inter,sans-serif;font-weight:700;li
 button,select,input,textarea{font:inherit;font-size:16px;color:inherit}
 button{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-weight:600}
 button.pri{background:var(--acc);border-color:var(--acc);color:#1b0b00}
+a.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--bg);font-weight:600;text-decoration:none;color:inherit}
+a.btn.pri{background:var(--acc);border-color:var(--acc);color:#1b0b00}
+a.btn:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 input,select{min-height:44px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);width:100%}
 label{display:grid;gap:4px;font-size:14px;font-weight:600;color:var(--mut)}
@@ -99,7 +102,7 @@ tr.mio{background:light-dark(#fff1e8,#3a1d0c)}
       <a href="#turno">Turno</a>
       <a href="#classifica">Classifica</a>
       <a href="#giocatori">Giocatori</a>
-      <a href="#profilo">Il mio profilo</a>
+      <a href="#profilo">Profilo</a>
     </nav>
   </div>
 </header>
@@ -161,7 +164,7 @@ function testa() {
   document.title = T.nome;
   const data = T.data ? new Date(T.data + 'T12:00').toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
   const att = T.atleti.filter(a => a.stato !== 'ritirato').length;
-  $('meta').innerHTML = esc([data, `Turno ${T.turni.length} di ${T.cfg.turni}`, `${att} atleti`].filter(Boolean).join(' · ')) + ' &nbsp; <span class="live">in diretta</span>';
+  $('meta').innerHTML = esc([data, T.turni.length ? `Turno ${T.turni.length} di ${T.cfg.turni}` : `${T.cfg.turni} turni, non ancora iniziato`, `${att} atleti`].filter(Boolean).join(' · ')) + ' &nbsp; <span class="live">in diretta</span>';
   $('nav').hidden = false;
   document.querySelectorAll('nav a').forEach(a => { if (a.getAttribute('href') === '#' + vista()) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
 }
@@ -183,7 +186,14 @@ function giocatore(id, lato, e, st, seed) {
 
 function renderTurno() {
   const n = T.turni.length;
-  if (!n) { $('app').innerHTML = `<h2 class="head2">Il torneo non è ancora iniziato</h2><p class="sub">Gli accoppiamenti del primo turno appariranno qui appena l'organizzatore li genera. La pagina si aggiorna da sola.</p>`; return; }
+  if (!n) {
+    const iscr = T.atleti.filter(a => a.stato !== 'ritirato').length;
+    $('app').innerHTML = `<h2 class="head2">Il torneo non è ancora iniziato</h2>
+      <p class="sub">${iscr} ${iscr === 1 ? 'iscritto' : 'iscritti'}. Gli accoppiamenti del primo turno appariranno qui appena l'organizzatore li genera: la pagina si aggiorna da sola, non serve ricaricarla.</p>
+      <div class="panel"><p style="margin:0 0 12px">Intanto puoi preparare il tuo profilo con nickname, avatar e motto: scegli il tuo nome e inserisci il codice personale che ti ha dato l'organizzatore.</p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap"><a class="btn pri" href="#profilo">${mio && !mio.daVerificare ? 'Il mio profilo' : 'Crea il tuo profilo'}</a><a class="btn" href="#giocatori">Vedi gli iscritti</a></div></div>`;
+    return;
+  }
   if (!turnoVisto || turnoVisto > n) turnoVisto = n;
   const r = T.turni[turnoVisto - 1];
   const st = Engine.calcola(T, turnoVisto - 1);
@@ -231,7 +241,7 @@ function renderProfilo() {
   if (!mio || mio.daVerificare) {
     const opz = [...T.atleti].sort((x, y) => x.nome.localeCompare(y.nome)).map(a => `<option value="${esc(a.id)}" ${mio?.a === a.id ? 'selected' : ''}>${esc(a.nome)}</option>`).join('');
     $('app').innerHTML = `<h2 class="head2">Chi sei?</h2>
-      <p class="sub">Scegli il tuo nome e inserisci il codice personale che ti ha dato l'organizzatore. Se hai inquadrato il QR del tuo foglietto è già tutto compilato.</p>
+      <p class="sub">Scegli il tuo nome e inserisci il codice personale che ti ha dato l'organizzatore. Ti serve per creare il profilo e per modificarlo in seguito, anche da un altro telefono.</p>
       <div class="panel"><form class="form" id="fChi">
         <label>Il tuo nome<select id="selAtleta"><option value="">Scegli…</option>${opz}</select></label>
         <label>Codice personale<input id="codice" autocomplete="off" autocapitalize="characters" maxlength="8" value="${esc(mio?.c || '')}" placeholder="es. K7P2Q"></label>
