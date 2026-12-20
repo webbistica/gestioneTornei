@@ -1,0 +1,956 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Torneo svizzero · organizzatore</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0b1626);--ink:light-dark(#10213a,#e8eef7);--mut:light-dark(#4d5d74,#9fb0c6);
+--blu:#174f96;--bluD:light-dark(#123f78,#0f3566);--hero:light-dark(#174f96,#0f2d55);--pan:light-dark(#eef3fa,#12223a);
+--line:light-dark(#d6dfeb,#24395a);--acc:#ff6b1a;--accInk:light-dark(#c4470a,#ff8a45);--ok:light-dark(#1d7a46,#4cc488);--bad:light-dark(#b42318,#ff7a6e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Semi Condensed",Inter,sans-serif;font-weight:700;line-height:1.05;margin:0}
+.band{padding-left:max(4vw,16px);padding-right:max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+button,select,input{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-weight:600}
+button.pri{background:var(--acc);border-color:var(--acc);color:#1b0b00}
+button.pri:disabled{opacity:.45;cursor:not-allowed}
+button.ghost{background:transparent;border-color:rgba(255,255,255,.45);color:#fff}
+button.del{color:var(--bad)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+input,select{min-height:44px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+label{display:grid;gap:4px;font-size:14px;font-weight:600;color:var(--mut)}
+label input,label select{color:var(--ink);font-weight:400}
+.hero{background:var(--hero);color:#fff;padding-top:22px;padding-bottom:0}
+.top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+.top h1{font-size:clamp(32px,5vw,50px)}
+.meta{margin:6px 0 0;color:#d3e2f7;font-size:15px}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.tools select{background:#0e3a73;border-color:rgba(255,255,255,.35);color:#fff;max-width:240px}
+.sync{font-size:13px;color:#d3e2f7;margin-top:10px}
+nav{display:flex;gap:4px;margin-top:18px;overflow-x:auto}
+nav button{border:0;border-radius:10px 10px 0 0;background:transparent;color:#d9e6f8;padding:0 18px;flex:none}
+nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
+main{padding-top:24px;padding-bottom:60px}
+section[hidden]{display:none}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.sp{justify-content:space-between}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
+.chips button{flex:none;min-width:54px;padding:0 12px}
+.chips button[aria-pressed=true]{background:var(--blu);border-color:var(--blu);color:#fff}
+.chips .fatto::after{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ok);margin-left:6px;vertical-align:middle}
+.chips .attesa::after{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--acc);margin-left:6px;vertical-align:middle}
+.head2{margin:18px 0 6px;font-size:clamp(26px,3.4vw,36px)}
+.sub{color:var(--mut);margin:0 0 16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:16px}
+.m{border:1px solid var(--line);border-radius:14px;padding:12px;background:var(--bg)}
+.m.ok{border-color:light-dark(#b7d8c4,#245a3c)}
+.mh{display:flex;justify-content:space-between;align-items:baseline;font-size:14px;color:var(--mut);margin-bottom:8px}
+.mh b{font-family:"Barlow Semi Condensed",sans-serif;font-size:22px;color:var(--ink)}
+.tbl{position:relative;display:grid;grid-template-columns:1fr 1fr;background:linear-gradient(135deg,#1d5cab,#134583);border:3px solid #fff;border-radius:4px;box-shadow:0 0 0 1px var(--line),0 8px 0 -3px light-dark(#c9d5e4,#061021);min-height:104px;color:#fff}
+.tbl::before{content:"";position:absolute;left:0;right:0;top:50%;border-top:2px solid rgba(255,255,255,.85)}
+.net{position:absolute;left:calc(50% - 3px);top:-8px;bottom:-8px;width:6px;background:repeating-linear-gradient(0deg,#e9eef5 0 3px,#3a4757 3px 5px);border-radius:2px;box-shadow:2px 0 0 rgba(0,0,0,.25)}
+.pl{position:relative;z-index:1;padding:10px 14px;display:flex;flex-direction:column;justify-content:center;gap:2px}
+.pl.b{text-align:right;align-items:flex-end}
+.pl .nm{font-weight:600;font-size:16px;line-height:1.2;text-shadow:0 1px 0 rgba(0,0,0,.35);overflow-wrap:anywhere}
+.pl small{font-size:13px;color:#cfe0f6}
+.pl.w .nm::after{content:"";display:inline-block;width:11px;height:11px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#ffd2b3,var(--acc) 60%);margin-left:6px;vertical-align:1px}
+.pl.b.w .nm::after{margin-left:0}
+.pl.b.w .nm::before{content:"";display:inline-block;width:11px;height:11px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#ffd2b3,var(--acc) 60%);margin-right:6px;vertical-align:1px}
+.pl.b.w .nm::after{display:none}
+.rs{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
+.rs select{width:64px}
+.rs .tp{flex:1;min-width:130px}
+.pz{margin-top:8px}
+.lnk{min-height:36px;padding:0 10px;border:0;background:transparent;color:var(--accInk);text-decoration:underline;font-weight:500;font-size:15px}
+.pzs{font-variant-numeric:tabular-nums}
+.pzg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:6px}
+.pzg div{display:flex;align-items:center;gap:6px}
+.pzg span{font-size:13px;color:var(--mut);width:22px}
+.pzg input{width:54px;min-height:40px;text-align:center;padding:4px}
+.err{color:var(--bad);font-size:14px;margin:6px 0 0;min-height:0}
+.note{font-size:14px;color:var(--mut)}
+.byec{border:2px dashed var(--line);border-radius:14px;padding:14px;display:grid;gap:4px;align-content:center}
+.byec b{font-family:"Barlow Semi Condensed",sans-serif;font-size:22px}
+.bar{z-index:5;position:relative;background:var(--bg);border-top:1px solid var(--line);margin-top:20px;padding:12px 0}
+.warn{background:light-dark(#fff1e8,#3a1d0c);border-left:4px solid var(--acc);padding:10px 14px;border-radius:6px;margin:12px 0}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th{font-size:13px;color:var(--mut);font-weight:600;white-space:nowrap}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.cl td{white-space:nowrap}.cl td:nth-child(2){white-space:normal;min-width:160px}
+.cl td.pt{font-weight:700;font-size:18px}
+.cl tr.rit td{opacity:.55}
+.pos{font-family:"Barlow Semi Condensed",sans-serif;font-size:22px;font-weight:700}
+.cl tbody tr:nth-child(-n+3) .pos{color:var(--accInk)}
+.cx{font-size:13px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.cx.V{color:var(--ok);font-weight:600}.cx.P{color:var(--bad)}
+.soc{display:block;font-size:13px;color:var(--mut)}
+.at input{min-height:40px;width:100%}
+.at td{padding:6px}
+.at .rk{width:110px}
+.fit{position:relative}
+.fit input{width:100%}
+.fris{list-style:none;margin:6px 0 0;padding:0;border:1px solid var(--line);border-radius:10px;background:var(--bg);max-height:420px;overflow:auto}
+.fris li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:10px 14px;border-bottom:1px solid var(--line);cursor:pointer;align-items:center}
+.fris li:last-child{border-bottom:0}
+.fris li:hover,.fris li[aria-selected=true]{background:var(--pan)}
+.fris li b{font-weight:600}.fris li small{grid-column:1;color:var(--mut);font-size:13px}
+.fris li .pt{grid-row:1/3;grid-column:2;text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.fris li .pt small{display:block;font-weight:400}
+.fris li.gia{cursor:default;opacity:.6}
+.fris .vuoto{cursor:default;color:var(--mut)}
+.panel{background:var(--pan);border-radius:14px;padding:18px;margin-bottom:18px}
+.form{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,190px),1fr));gap:14px;align-items:end}
+.check{display:flex;gap:10px;align-items:center;font-weight:500;color:var(--ink)}
+.check input{width:22px;height:22px;min-height:0}
+textarea{font:inherit;font-size:16px;width:100%;min-height:140px;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+dialog{border:0;border-radius:14px;padding:22px;max-width:min(480px,92vw);background:var(--bg);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35)}
+dialog::backdrop{background:rgba(6,16,30,.55)}
+dialog h3{font-size:26px;margin-bottom:8px}
+.steps{display:grid;gap:8px;padding:0;margin:0;list-style:none}
+.steps li{display:grid;grid-template-columns:28px 1fr;gap:8px}
+.steps li span{width:24px;height:24px;border-radius:50%;background:var(--blu);color:#fff;display:grid;place-items:center;font-size:13px;font-weight:700}
+.empty{padding:30px;text-align:center;border:2px dashed var(--line);border-radius:14px;color:var(--mut)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
+@media(min-width:700px){.bar{position:sticky;bottom:0}}
+@media print{body.stampando>*:not(header),body.stampando header>.wrap>*:not(#stampa){display:none!important}body.stampando header{background:#fff!important;padding:0!important;color:#000}body.stampando #stampa{display:block!important}}
+#stampa{color:#000;background:#fff}
+.av{display:inline-grid;place-items:center;border-radius:50%;background:var(--c);color:#fff;font-weight:700;flex:none;line-height:1}
+.poster{text-align:center;padding:40px 0}.poster h1{font-size:44px;margin-bottom:10px}.poster p{font-size:22px}.poster .u{font-size:14px;overflow-wrap:anywhere}
+.slips{display:grid;grid-template-columns:1fr 1fr;gap:0}
+.slip{display:flex;gap:12px;align-items:center;border:1px dashed #999;padding:12px;break-inside:avoid;font-family:Inter,sans-serif}
+.slip b{display:block;font-size:17px}.slip span{display:block;font-size:13px;color:#444}.slip code{display:block;font-size:26px;letter-spacing:.12em;font-weight:700;margin:2px 0}.slip small{font-size:11px;color:#444}
+@media(prefers-reduced-motion:no-preference){.m{transition:border-color .2s}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band hero">
+  <div class="wrap">
+    <div class="top">
+      <div>
+        <h1 id="titolo">Torneo svizzero</h1>
+        <p class="meta" id="meta">Caricamento…</p>
+      </div>
+      <div class="tools">
+        <select id="selTorneo" aria-label="Torneo aperto"></select>
+        <button class="ghost" id="btnNuovo">Nuovo torneo</button>
+        <button class="ghost" id="btnEsporta">Esporta</button>
+        <button class="ghost" id="btnImporta">Importa</button>
+        <input type="file" id="fileImporta" accept=".json,application/json" hidden>
+      </div>
+    </div>
+    <div class="sync" id="sync">Salvato su questo dispositivo</div>
+    <div id="stampa" hidden></div>
+    <nav role="tablist">
+      <button role="tab" data-tab="turni" aria-selected="true">Turni</button>
+      <button role="tab" data-tab="classifica" aria-selected="false">Classifica</button>
+      <button role="tab" data-tab="atleti" aria-selected="false">Atleti</button>
+      <button role="tab" data-tab="impostazioni" aria-selected="false">Impostazioni</button>
+      <button role="tab" data-tab="online" aria-selected="false">Online</button>
+    </nav>
+  </div>
+</header>
+
+<main class="band">
+  <div class="wrap">
+    <p class="note" id="notaEsempio" hidden>Questo è un torneo di esempio con atleti inventati: crea il tuo con “Nuovo torneo”.</p>
+
+    <section id="v-turni"></section>
+    <section id="v-classifica" hidden></section>
+
+    <section id="v-atleti" hidden>
+      <div class="panel">
+        <h2 class="head2" style="margin-top:0">Iscrivi un atleta</h2>
+        <label for="fCerca" style="margin-top:12px">Cerca nella classifica FITeT</label>
+        <div class="fit">
+          <input id="fCerca" type="search" autocomplete="off" placeholder="Cognome e nome, es. Sfameni Giampiero" aria-describedby="fNota" aria-controls="fRis">
+          <ul id="fRis" class="fris" role="listbox" hidden></ul>
+        </div>
+        <p class="note" id="fNota"></p>
+        <p class="note" style="margin:14px 0 8px">Oppure inserisci a mano chi non è in classifica:</p>
+        <form id="formAtleta" class="form">
+          <label>Nome e cognome<input id="aNome" required autocomplete="off"></label>
+          <label>Società<input id="aSoc" autocomplete="off"></label>
+          <label>Punti ranking FITeT<input id="aRank" type="number" inputmode="numeric" placeholder="vuoto se senza ranking"></label>
+          <button class="pri" type="submit">Aggiungi</button>
+        </form>
+        <details style="margin-top:14px">
+          <summary style="cursor:pointer;font-weight:600">Incolla un elenco (anche da Excel)</summary>
+          <p class="note">Una riga per atleta: <b>nome; società; ranking</b>. Va bene anche separato da tabulazioni. Il ranking può mancare.</p>
+          <textarea id="elenco" placeholder="Mario Rossi; TT Esempio; 1850&#10;Anna Bianchi; ; "></textarea>
+          <div class="row" style="margin-top:8px"><button id="btnElenco" type="button">Aggiungi elenco</button></div>
+        </details>
+      </div>
+      <div id="listaAtleti"></div>
+    </section>
+
+    <section id="v-online" hidden></section>
+    <section id="v-impostazioni" hidden>
+      <h2 class="head2" style="margin-top:0">Regole del torneo</h2>
+      <p class="sub">Le modifiche ai punteggi ricalcolano subito classifica e spareggi. Tavoli e assenze valgono dal prossimo turno generato.</p>
+      <div class="panel">
+        <div class="form">
+          <label>Nome del torneo<input id="cNome"></label>
+          <label>Data<input id="cData" type="date"></label>
+          <label>Numero di turni<input id="cTurni" type="number" min="1" max="30"></label>
+          <label>Tavoli disponibili<input id="cTavoli" type="number" min="1" max="200"></label>
+          <label>Set ai punti<select id="cSetPunti"><option value="11">11 punti</option><option value="21">21 punti</option></select></label>
+          <label>Partita al meglio di<select id="cBestOf"><option value="1">1 set</option><option value="3">3 set</option><option value="5">5 set</option><option value="7">7 set</option></select></label>
+        </div>
+        <p class="note" id="consiglioTurni"></p>
+      </div>
+      <h3 style="font-size:24px;margin:8px 0 10px">Punteggi</h3>
+      <div class="panel">
+        <div class="form">
+          <label>Punti per vittoria<input id="cPV" type="number" step="0.5"></label>
+          <label>Punti per sconfitta<input id="cPS" type="number" step="0.5"></label>
+          <label>Punti extra per ogni set vinto<input id="cPSet" type="number" step="0.1" min="0"></label>
+          <label>Punti per il bye<input id="cPBye" type="number" step="0.5"></label>
+          <label>Punti a chi perde a forfait<input id="cPF" type="number" step="0.5"></label>
+        </div>
+        <p class="note">Con “punti extra per set” a 0 contano solo vittorie e sconfitte. Ad esempio con 2 per vittoria, 1 per sconfitta e 0 per set si ha il classico 2-1.</p>
+      </div>
+      <h3 style="font-size:24px;margin:8px 0 10px">Ranking e spareggi</h3>
+      <div class="panel">
+        <div class="form">
+          <label>Il ranking FITeT indica<select id="cRank"><option value="desc">Punti (più alto = più forte)</option><option value="asc">Posizione (più basso = più forte)</option></select></label>
+          <label>1° spareggio<select id="cSp0" class="sp"></select></label>
+          <label>2° spareggio<select id="cSp1" class="sp"></select></label>
+          <label>3° spareggio<select id="cSp2" class="sp"></select></label>
+          <label>4° spareggio<select id="cSp3" class="sp"></select></label>
+        </div>
+        <p class="note">A parità di tutti gli spareggi decide il ranking iniziale. Chi è senza ranking FITeT entra in coda all'ordine di partenza, nell'ordine di iscrizione.</p>
+      </div>
+      <h3 style="font-size:24px;margin:8px 0 10px">Come vengono fatti gli accoppiamenti</h3>
+      <ol class="steps">
+        <li><span>1</span><div>Due atleti che hanno già giocato tra loro non si incontrano più; il bye tocca una sola volta per atleta.</div></li>
+        <li><span>2</span><div>Si gioca contro chi ha lo stesso punteggio; se un gruppo è dispari scende un solo atleta, il più debole del gruppo, contro il più forte del gruppo sotto.</div></li>
+        <li><span>3</span><div>Chi è già “sceso” o “salito” nel turno precedente viene evitato, se possibile.</div></li>
+        <li><span>4</span><div>Dentro il gruppo si usa il metodo olandese FIDE: metà alta contro metà bassa (1° contro il primo della seconda metà, e così via).</div></li>
+        <li><span>5</span><div>Con atleti dispari il bye va a chi ha meno punti e ranking più basso. Il calcolo cerca la soluzione migliore fra tutte le possibili (matching ottimo), quindi non resta mai bloccato.</div></li>
+      </ol>
+      <div class="row" style="margin-top:28px">
+        <button class="del" id="btnElimina">Elimina questo torneo</button>
+      </div>
+    </section>
+  </div>
+</main>
+
+<dialog id="dlg"><form method="dialog"><h3 id="dlgT"></h3><div id="dlgB"></div><div class="row" id="dlgA" style="margin-top:18px;justify-content:flex-end"></div></form></dialog>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script src="js/config.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/fitet.js"></script>
+<script src="js/comune.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = x => { const r = Math.round(x * 100) / 100; return String(r).replace('.', ','); };
+const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+const oggi = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
+
+const LS = 'torneo-svizzero-pingpong-v1';
+let S = { tornei: {}, corrente: null };
+let vista = 'turni', turnoVisto = null;
+const aperti = new Set(), bozze = {};
+
+/* ---------- Dati di esempio ---------- */
+function creaEsempio() {
+  const nomi = [['Marco Bellini','TT Aurora',2140],['Luca Ferraro','ASD Spin',2075],['Giulia Conti','TT Aurora',1990],['Andrea Galli','Polisportiva Lago',1920],
+    ['Sara Moretti','ASD Spin',1865],['Davide Rinaldi','Polisportiva Lago',1810],['Paolo Greco','TT Aurora',1760],['Chiara Fontana','ASD Spin',1705],
+    ['Matteo Riva','Polisportiva Lago',1650],['Elena Marchi','TT Aurora',1590],['Stefano Testa','',null],['Francesca Villa','ASD Spin',null],['Roberto Sala','',null]];
+  const T = { id: 'esempio', esempio: true, nome: 'Open di Natale (esempio)', data: oggi(), cfg: { ...Engine.cfgDefault(), turni: 5, tavoli: 4 },
+    atleti: nomi.map(([nome, societa, ranking], i) => ({ id: 'e' + i, nome, societa, ranking, stato: 'attivo' })), turni: [], aggiornato: 0 };
+  const sorpresa = new Set(['r1m4', 'r2m3', 'r3m2']);
+  const punteggi = [[3,1],[3,2],[3,0],[3,1],[2,3],[3,2]];
+  for (let r = 0; r < 3; r++) {
+    const t = Engine.accoppia(T).turno;
+    const sx = Engine.seedIndex(T);
+    t.abbinamenti.forEach((m, k) => {
+      if (r === 2 && k >= 2) return;
+      const favA = sx[m.a] < sx[m.b];
+      const vinceA = sorpresa.has(m.id) ? !favA : favA;
+      const [w, l] = punteggi[(k + r) % punteggi.length].slice().sort((a, b) => b - a);
+      const sc = [[11, 7], [11, 9], [12, 10], [11, 5], [13, 11], [11, 8], [11, 6]], ord = [];
+      for (let i = 0; i < l; i++) ord.push('l', 'w');
+      while (ord.filter(x => x === 'w').length < w) ord.push('w');
+      const parziali = ord.slice(0, w + l).map((x, i) => { const [a, b] = sc[(i + k + r) % sc.length]; return (x === 'w') === vinceA ? [a, b] : [b, a]; });
+      m.ris = { tipo: 'normale', sa: vinceA ? w : l, sb: vinceA ? l : w, parziali };
+    });
+    T.turni.push(t);
+  }
+  return T;
+}
+
+/* ---------- Salvataggio locale + cloud ---------- */
+function caricaLocale() {
+  try { const x = JSON.parse(localStorage.getItem(LS)); if (x && x.tornei) S = x; } catch (e) {}
+}
+function salvaLocale() { try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) {} }
+
+const sb = Comune.client();
+let sessione = null, timerPub = null, pubblicando = false;
+function stato(msg) { $('sync').textContent = msg; }
+
+function T() { return S.tornei[S.corrente]; }
+function salva(t = T()) {
+  if (!t) return;
+  t.aggiornato = Date.now();
+  salvaLocale();
+  if (t.online) pianificaPubblica(t.id);
+  else stato('Salvato su questo dispositivo');
+}
+const inCoda = new Set();
+function pianificaPubblica(id) {
+  inCoda.add(id);
+  if (!sb || !sessione) { stato('Salvato su questo dispositivo · accedi nella scheda Online per aggiornare la pagina pubblica'); return; }
+  stato('Aggiornamento della pagina pubblica…');
+  clearTimeout(timerPub);
+  timerPub = setTimeout(pubblicaCoda, 1200);
+}
+async function pubblicaCoda() {
+  if (pubblicando) return;
+  pubblicando = true;
+  try {
+    for (const id of [...inCoda]) {
+      inCoda.delete(id);
+      const t = S.tornei[id];
+      if (!t || !t.online) continue;
+      await pubblica(t);
+    }
+    stato(`Salvato e pubblicato online alle ${new Date().toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}`);
+  } catch (e) {
+    stato('Salvato su questo dispositivo · pubblicazione non riuscita: ' + (e.message || e) + ' (riprovo alla prossima modifica)');
+  }
+  pubblicando = false;
+  if (inCoda.size) pianificaPubblica([...inCoda][0]);
+}
+async function pubblica(t) {
+  const { error } = await sb.from('tornei').upsert({ id: t.id, nome: t.nome || 'Torneo', dati: Comune.pubblico(t), aggiornato: new Date().toISOString() });
+  if (error) throw error;
+  const cod = Object.entries(t.codici || {}).filter(([a]) => t.atleti.some(x => x.id === a)).map(([atleta_id, codice]) => ({ torneo_id: t.id, atleta_id, codice }));
+  if (cod.length) { const r = await sb.from('codici').upsert(cod); if (r.error) throw r.error; }
+}
+async function avviaOnline() {
+  if (!sb) return;
+  const { data } = await sb.auth.getSession();
+  sessione = data.session;
+  sb.auth.onAuthStateChange((_e, s) => { const prima = !!sessione; sessione = s; if (!!s !== prima) { if (s) sincronizza(); if (vista === 'online') renderOnline(); } });
+  if (sessione) sincronizza();
+}
+/* Porta sul dispositivo i tornei online più recenti (es. aggiornati da un altro computer). */
+async function sincronizza() {
+  const { data, error } = await sb.from('tornei').select('id,dati,aggiornato').eq('owner', sessione.user.id);
+  if (error) return;
+  let arrivati = 0;
+  for (const r of data) {
+    const loc = S.tornei[r.id];
+    const rem = r.dati;
+    if (!loc) continue;
+    if ((rem.aggiornato || 0) > (loc.aggiornato || 0)) { S.tornei[r.id] = { ...loc, ...rem, codici: loc.codici, online: true }; arrivati++; }
+    else if ((loc.aggiornato || 0) > (rem.aggiornato || 0) && loc.online) pianificaPubblica(r.id);
+  }
+  if (arrivati) { salvaLocale(); renderTutto(); }
+  if (Object.values(S.tornei).some(t => t.online)) for (const t of Object.values(S.tornei)) if (t.online) inCoda.add(t.id);
+  if (inCoda.size) pianificaPubblica([...inCoda][0]);
+}
+
+/* ---------- Finestre di dialogo ---------- */
+function chiedi(titolo, html, bottoni) {
+  return new Promise(res => {
+    const d = $('dlg');
+    $('dlgT').textContent = titolo;
+    $('dlgB').innerHTML = html;
+    $('dlgA').innerHTML = bottoni.map((b, i) => `<button value="${i}" class="${b.cls || ''}">${esc(b.t)}</button>`).join('');
+    d.onclose = () => res(d.returnValue === '' ? null : +d.returnValue);
+    d.returnValue = '';
+    d.showModal();
+  });
+}
+const avvisa = (titolo, testo) => chiedi(titolo, `<p>${esc(testo)}</p>`, [{ t: 'OK', cls: 'pri' }]);
+
+/* ---------- Utilità torneo ---------- */
+const nomeDi = (t, id) => t.atleti.find(a => a.id === id)?.nome ?? '—';
+function usato(t, id) { return t.turni.some(r => r.bye === id || (r.assenti || []).includes(id) || r.abbinamenti.some(m => m.a === id || m.b === id)); }
+
+/* ---------- Render ---------- */
+function renderTesta() {
+  const t = T();
+  $('titolo').textContent = t.nome || 'Torneo';
+  const attivi = t.atleti.filter(a => a.stato !== 'ritirato').length;
+  const data = t.data ? new Date(t.data + 'T12:00').toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
+  $('meta').textContent = [data, `Turno ${t.turni.length} di ${t.cfg.turni}`, `${attivi} atleti`, `${t.cfg.tavoli} tavoli`, `al meglio di ${t.cfg.bestOf} set`].filter(Boolean).join(' · ');
+  const lista = Object.values(S.tornei).sort((a, b) => (b.aggiornato || 0) - (a.aggiornato || 0));
+  $('selTorneo').innerHTML = lista.map(x => `<option value="${esc(x.id)}" ${x.id === t.id ? 'selected' : ''}>${esc(x.nome || 'Torneo')}</option>`).join('');
+  $('notaEsempio').hidden = !t.esempio;
+}
+
+function renderTurni() {
+  const t = T(), el = $('v-turni');
+  const n = t.turni.length;
+  if (turnoVisto === null || turnoVisto > n || turnoVisto < 1) turnoVisto = n;
+  const ultimoCompleto = n === 0 || Engine.turnoCompleto(t.turni[n - 1]);
+  const assentiProssimo = t.atleti.filter(a => a.stato !== 'ritirato' && a.assente);
+  const finito = n >= t.cfg.turni;
+  const puoGenerare = ultimoCompleto && !finito && t.atleti.filter(a => a.stato !== 'ritirato' && !a.assente).length >= 2;
+  let azioni = '';
+  if (!finito) {
+    azioni = `<button class="pri" data-act="genera" ${puoGenerare ? '' : 'disabled'}>Genera turno ${n + 1}</button>`;
+    if (!ultimoCompleto) azioni += `<span class="note">Inserisci tutti i risultati del turno ${n} per generare il successivo.</span>`;
+    else if (assentiProssimo.length) azioni += `<span class="note">Assenti nel prossimo turno: ${assentiProssimo.map(a => esc(a.nome)).join(', ')}</span>`;
+  } else azioni = `<span class="note"><b>Torneo concluso</b> dopo ${n} turni. Per giocarne altri aumenta il numero di turni nelle impostazioni.</span>`;
+  if (n) azioni += `<button data-act="annulla" style="margin-left:auto">Annulla ultimo turno</button>`;
+
+  if (!n) {
+    el.innerHTML = `<h2 class="head2" style="margin-top:0">Nessun turno ancora</h2>
+      <p class="sub">${t.atleti.length} atleti iscritti. Controlla l'elenco atleti e le regole, poi genera il primo turno: l'ordine di partenza segue il ranking FITeT.</p>
+      <div class="row">${azioni}</div>`;
+    return;
+  }
+  const chips = t.turni.map((r, i) => `<button data-act="vedi" data-n="${i + 1}" aria-pressed="${i + 1 === turnoVisto}" class="${Engine.turnoCompleto(r) ? 'fatto' : 'attesa'}">T${i + 1}</button>`).join('');
+  const r = t.turni[turnoVisto - 1];
+  const st = Engine.calcola(t, turnoVisto - 1);
+  const seed = Engine.seedIndex(t);
+  const need = Math.ceil(t.cfg.bestOf / 2);
+  const fatti = r.abbinamenti.filter(m => m.ris).length;
+  const opz = (v, sel) => `<option value="${v}" ${sel ? 'selected' : ''}>${v === '' ? '–' : v}</option>`;
+  const carte = r.abbinamenti.map(m => {
+    const e = Engine.esito(m, t.cfg);
+    const tipo = m.ris?.tipo || 'normale';
+    const wo = tipo !== 'normale';
+    const setOpz = side => ['', ...Array.from({ length: need + 1 }, (_, i) => i)].map(v => opz(v, m.ris && !wo && v !== '' && m.ris[side] === v)).join('');
+    const gioc = (id, lato) => `<div class="pl ${lato} ${e && e.vincitore === lato ? 'w' : ''}"><span class="nm">${esc(nomeDi(t, id))}</span><small>#${(seed[id] ?? 0) + 1} · ${fmt(st[id]?.punti ?? 0)} pt</small></div>`;
+    return `<article class="m ${m.ris ? 'ok' : ''}" data-m="${esc(m.id)}">
+      <div class="mh"><b>Tavolo ${m.tavolo}</b><span>${m.batteria > 1 ? `batteria ${m.batteria}` : (r.abbinamenti.length > t.cfg.tavoli ? 'batteria 1' : '')}${m.ripetuto ? ' · incontro ripetuto' : ''}</span></div>
+      <div class="tbl">${gioc(m.a, 'a')}<i class="net"></i>${gioc(m.b, 'b')}</div>
+      <div class="rs">
+        <select id="sa-${esc(m.id)}" data-side="sa" aria-label="Set vinti da ${esc(nomeDi(t, m.a))}" ${wo ? 'disabled' : ''}>${setOpz('sa')}</select>
+        <span>–</span>
+        <select id="sb-${esc(m.id)}" data-side="sb" aria-label="Set vinti da ${esc(nomeDi(t, m.b))}" ${wo ? 'disabled' : ''}>${setOpz('sb')}</select>
+        <select id="tp-${esc(m.id)}" class="tp" data-side="tipo" aria-label="Tipo di risultato">
+          ${[['normale', 'Partita giocata'], ['wo_b', `Forfait di ${nomeDi(t, m.b)}`], ['wo_a', `Forfait di ${nomeDi(t, m.a)}`], ['wo_2', 'Assenti entrambi']].map(([v, l]) => `<option value="${v}" ${tipo === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}
+        </select>
+        ${m.ris ? `<button data-act="cancella" title="Cancella risultato" aria-label="Cancella risultato">✕</button>` : ''}
+      </div>
+      ${wo ? '' : `<div class="pz">
+        <button type="button" class="lnk" data-act="parz" aria-expanded="${aperti.has(m.id)}">${m.ris?.parziali ? `Set: <span class="pzs">${m.ris.parziali.map(s => s.join('-')).join(', ')}</span>` : (aperti.has(m.id) ? 'Nascondi punteggi dei set' : 'Aggiungi punteggi dei set')}</button>
+        ${aperti.has(m.id) ? `<div class="pzg">${Array.from({ length: t.cfg.bestOf }, (_, i) => { const v = (bozze[m.id] || m.ris?.parziali || [])[i] || ['', '']; return `<div><span>${i + 1}°</span><input id="pa-${esc(m.id)}-${i}" data-pz="0" data-i="${i}" type="number" inputmode="numeric" min="0" value="${esc(v[0])}" aria-label="Set ${i + 1}, punti di ${esc(nomeDi(t, m.a))}"><span style="width:auto">–</span><input id="pb-${esc(m.id)}-${i}" data-pz="1" data-i="${i}" type="number" inputmode="numeric" min="0" value="${esc(v[1])}" aria-label="Set ${i + 1}, punti di ${esc(nomeDi(t, m.b))}"></div>`; }).join('')}</div>` : ''}
+      </div>`}
+      <p class="err" id="err-${esc(m.id)}"></p>
+    </article>`;
+  }).join('');
+  const bye = r.bye ? `<div class="byec"><b>Bye</b><span>${esc(nomeDi(t, r.bye))} riposa e prende ${fmt(t.cfg.pBye)} pt</span></div>` : '';
+  const ass = (r.assenti || []).length ? `<div class="byec"><b>Assenti</b><span>${r.assenti.map(id => esc(nomeDi(t, id))).join(', ')}</span></div>` : '';
+  const batterie = Math.max(...r.abbinamenti.map(m => m.batteria), 1);
+  el.innerHTML = `<div class="chips" role="group" aria-label="Turni">${chips}</div>
+    <h2 class="head2">Turno ${turnoVisto} di ${t.cfg.turni}</h2>
+    <p class="sub">${fatti} di ${r.abbinamenti.length} risultati inseriti${batterie > 1 ? ` · ${batterie} batterie su ${t.cfg.tavoli} tavoli` : ''}${turnoVisto < n ? ' · modificare un risultato qui aggiorna la classifica ma non gli accoppiamenti già fatti' : ''}</p>
+    ${r.avvisi?.length ? `<div class="warn">${r.avvisi.map(esc).join('<br>')}</div>` : ''}
+    <div class="grid">${carte}${bye}${ass}</div>
+    <div class="row" style="margin-top:12px"><button data-act="tavoli">Riassegna i tavoli di questo turno</button></div>
+    <div class="bar row">${azioni}</div>`;
+}
+
+function renderClassifica() {
+  const t = T(), el = $('v-classifica');
+  const n = t.turni.length;
+  const fino = el.dataset.fino ? Math.min(+el.dataset.fino, n) : n;
+  const cl = Engine.classifica(t, fino);
+  const crit = t.cfg.spareggi.filter(c => Engine.SPAREGGI[c]);
+  const seed = Engine.seedIndex(t);
+  const posDi = {}; cl.forEach(c => { posDi[c.id] = c.pos; });
+  const atl = Object.fromEntries(t.atleti.map(a => [a.id, a]));
+  const cella = s => {
+    if (!s) return '';
+    if (s.tipo === 'bye') return `<span class="cx">bye</span>`;
+    if (s.tipo === 'assente') return `<span class="cx">ass.</span>`;
+    if (s.tipo === 'attesa') return `<span class="cx">#${seed[s.avv] + 1} …</span>`;
+    if (s.tipo === 'wo2') return `<span class="cx">#${seed[s.avv] + 1} f/f</span>`;
+    return `<span class="cx ${s.tipo}" title="${s.tipo === 'V' ? 'Vinta' : 'Persa'} contro ${esc(nomeDi(t, s.avv))}${s.parziali ? ` (${esc(s.parziali)})` : ''}">${s.tipo} #${seed[s.avv] + 1} ${s.wo ? 'forfait' : s.set}</span>`;
+  };
+  const opzFino = Array.from({ length: n }, (_, i) => `<option value="${i + 1}" ${i + 1 === fino ? 'selected' : ''}>dopo il turno ${i + 1}</option>`).join('');
+  const testa = `<tr><th class="n">Pos</th><th>Atleta</th><th class="n">#</th><th class="n">Ranking</th><th class="n">Punti</th>${crit.map(c => `<th class="n" title="${esc(Engine.SPAREGGI[c])}">${esc(Engine.SIGLE[c])}</th>`).join('')}<th class="n">V-P</th><th class="n">Set</th>${Array.from({ length: fino }, (_, i) => `<th>T${i + 1}</th>`).join('')}</tr>`;
+  const righe = cl.map(c => {
+    const a = atl[c.id];
+    return `<tr class="${a.stato === 'ritirato' ? 'rit' : ''}"><td class="n pos">${c.pos}</td><td><b>${esc(a.nome)}</b>${a.stato === 'ritirato' ? ' (ritirato)' : ''}<span class="soc">${esc(a.societa || '')}</span></td>
+      <td class="n">${c.seed}</td><td class="n">${Engine.haRanking(a) ? esc(a.ranking) : '—'}</td><td class="n pt">${fmt(c.punti)}</td>
+      ${(c.spareggi || []).map(v => `<td class="n">${fmt(v)}</td>`).join('')}<td class="n">${c.vittorie}-${c.sconfitte}</td><td class="n">${c.setV}-${c.setP}</td>
+      ${Array.from({ length: fino }, (_, i) => `<td>${cella(c.storia.find(s => s.turno === i + 1))}</td>`).join('')}</tr>`;
+  }).join('');
+  const testaPodio = cl.slice(0, 3).map(c => esc(atl[c.id].nome));
+  el.innerHTML = `<div class="row sp">
+      <div><h2 class="head2" style="margin-top:0">${n ? `${testaPodio[0]} in testa con ${fmt(cl[0].punti)} punti` : 'Classifica'}</h2>
+      <p class="sub">${n ? `Seguono ${testaPodio.slice(1).join(' e ')}. Spareggi nell'ordine: ${crit.map(c => Engine.SPAREGGI[c]).join(', ') || 'nessuno'}, poi ranking iniziale.` : 'La classifica si riempie dopo il primo turno.'}</p></div>
+      <div class="row">${n ? `<select id="selFino" aria-label="Classifica dopo il turno">${opzFino}</select>` : ''}<button data-act="csv">Scarica CSV</button><button data-act="copia">Copia</button></div>
+    </div>
+    <div class="scroll"><table class="cl" id="tabClassifica"><thead>${testa}</thead><tbody>${righe}</tbody></table></div>
+    ${crit.some(c => c === 'diffpunti' || c === 'puntifatti') && cl.some(c => c.senzaParziali) ? `<p class="note"><b>Attenzione:</b> ${cl.reduce((t, c) => t + c.senzaParziali, 0) / 2} partite non hanno i punteggi dei set, quindi non entrano nella differenza punti. I forfait contano come ${t.cfg.puntiSet || 11}-0 in ogni set.</p>` : ''}
+    <p class="note">Nelle colonne dei turni: V o P, numero di partenza dell'avversario (#) e set. Bu = Buchholz (somma dei punti degli avversari incontrati), SD = vittorie negli scontri diretti tra i pari punti, SB = Sonneborn-Berger. Bye e forfait non entrano nel Buchholz. Passa il mouse su un risultato per vedere i punteggi dei set.</p>`;
+}
+
+function renderAtleti() {
+  const t = T();
+  const seed = Engine.seedIndex(t);
+  const ordine = [...t.atleti].sort((a, b) => seed[a.id] - seed[b.id]);
+  const senza = t.atleti.filter(a => !Engine.haRanking(a)).length;
+  if (!t.atleti.length) { $('listaAtleti').innerHTML = `<div class="empty">Nessun atleta iscritto. Aggiungili qui sopra, uno alla volta o incollando un elenco.</div>`; return; }
+  $('listaAtleti').innerHTML = `<div class="row sp"><h2 class="head2" style="margin:0">${t.atleti.length} iscritti</h2><div class="row"><span class="note">${t.atleti.length - senza} con ranking FITeT, ${senza} senza</span><button data-act="aggFitet">Aggiorna punti e società da FITeT</button></div></div>
+    <p class="sub">Ordinati per testa di serie. Togli la spunta “Presente” a chi salta il prossimo turno; “Ritirato” lo esclude dagli accoppiamenti successivi.</p>
+    <div class="scroll"><table class="at stack"><thead><tr><th class="n">#</th><th>Nome</th><th>Società</th><th>Ranking</th><th>Stato</th><th>Presente</th><th></th></tr></thead><tbody>
+    ${ordine.map(a => `<tr data-a="${esc(a.id)}"><td class="n"><b>${seed[a.id] + 1}</b></td>
+      <td><input id="n-${esc(a.id)}" data-f="nome" value="${esc(a.nome)}" aria-label="Nome"></td>
+      <td><input id="s-${esc(a.id)}" data-f="societa" value="${esc(a.societa || '')}" aria-label="Società"></td>
+      <td><input id="r-${esc(a.id)}" class="rk" data-f="ranking" type="number" value="${Engine.haRanking(a) ? esc(a.ranking) : ''}" placeholder="—" aria-label="Ranking FITeT"></td>
+      <td><select id="st-${esc(a.id)}" data-f="stato" aria-label="Stato"><option value="attivo">Attivo</option><option value="ritirato" ${a.stato === 'ritirato' ? 'selected' : ''}>Ritirato</option></select></td>
+      <td><label class="check"><input id="p-${esc(a.id)}" type="checkbox" data-f="presente" ${a.assente ? '' : 'checked'} ${a.stato === 'ritirato' ? 'disabled' : ''}> <span>prossimo turno</span></label></td>
+      <td>${usato(t, a.id) ? '' : `<button class="del" data-act="togli">Elimina</button>`}</td></tr>`).join('')}
+    </tbody></table></div>`;
+}
+
+function renderImpostazioni() {
+  const t = T(), c = t.cfg;
+  $('cNome').value = t.nome || ''; $('cData').value = t.data || '';
+  $('cTurni').value = c.turni; $('cTavoli').value = c.tavoli; $('cBestOf').value = c.bestOf; $('cSetPunti').value = c.puntiSet || 11;
+  $('cPV').value = c.pV; $('cPS').value = c.pS; $('cPSet').value = c.pSet; $('cPBye').value = c.pBye; $('cPF').value = c.pForfait;
+  $('cRank').value = c.rankingOrdine;
+  const opz = '<option value="">— nessuno —</option>' + Object.entries(Engine.SPAREGGI).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
+  for (let i = 0; i < 4; i++) { const s = $('cSp' + i); s.innerHTML = opz; s.value = c.spareggi[i] || ''; }
+  const N = t.atleti.filter(a => a.stato !== 'ritirato').length;
+  $('consiglioTurni').textContent = N > 1 ? `Con ${N} atleti servono almeno ${Math.ceil(Math.log2(N))} turni per avere un solo vincitore a punteggio pieno; il massimo senza ripetere incontri è ${N - 1}. Con ${c.tavoli} tavoli si giocano ${Math.min(c.tavoli, Math.floor(N / 2))} partite alla volta${Math.floor(N / 2) > c.tavoli ? `, quindi ${Math.ceil(Math.floor(N / 2) / c.tavoli)} batterie per turno` : ''}.` : '';
+}
+
+function renderTutto() {
+  if (!T()) { S.corrente = Object.keys(S.tornei)[0]; }
+  renderTesta();
+  document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === vista)));
+  for (const v of ['turni', 'classifica', 'atleti', 'impostazioni', 'online']) $('v-' + v).hidden = v !== vista;
+  if (vista === 'turni') renderTurni();
+  if (vista === 'classifica') renderClassifica();
+  if (vista === 'atleti') renderAtleti();
+  if (vista === 'impostazioni') renderImpostazioni();
+  if (vista === 'online') renderOnline();
+}
+
+/* ---------- Azioni ---------- */
+async function genera(consentiRipetizioni = false) {
+  const t = T();
+  const assenti = t.atleti.filter(a => a.stato !== 'ritirato' && a.assente).map(a => a.id);
+  const res = Engine.accoppia(t, { assenti, consentiRipetizioni });
+  if (res.errore) {
+    if (res.servonoRipetizioni) {
+      const ok = await chiedi('Scontri ripetuti inevitabili', `<p>${esc(res.errore)} Succede quando restano pochi avversari nuovi (con N atleti al massimo N-1 turni).</p><p>Vuoi generare comunque il turno permettendo il minor numero possibile di ripetizioni?</p>`, [{ t: 'Annulla' }, { t: 'Genera con ripetizioni', cls: 'pri' }]);
+      if (ok === 1) return genera(true);
+      return;
+    }
+    return avvisa('Impossibile generare il turno', res.errore);
+  }
+  if (res.avvisi.length) res.turno.avvisi = res.avvisi;
+  t.turni.push(res.turno);
+  t.atleti.forEach(a => { delete a.assente; });
+  turnoVisto = t.turni.length;
+  salva(); renderTutto();
+}
+
+function salvaRisultato(card) {
+  const t = T();
+  const m = t.turni[turnoVisto - 1].abbinamenti.find(x => x.id === card.dataset.m);
+  const tipo = card.querySelector('[data-side=tipo]').value;
+  const err = card.querySelector('.err');
+  err.textContent = '';
+  if (tipo !== 'normale') { m.ris = { tipo }; salva(); renderTurni(); return; }
+  const va = card.querySelector('[data-side=sa]').value, vb = card.querySelector('[data-side=sb]').value;
+  if (m.ris && m.ris.tipo !== 'normale') { m.ris = null; salva(); renderTurni(); return; }
+  if (va === '' || vb === '') { if (m.ris) { m.ris = null; salva(); renderTurni(); } return; }
+  const e = Engine.erroreRisultato(+va, +vb, t.cfg.bestOf);
+  if (e) { err.textContent = e; if (m.ris) { m.ris = null; salva(); } return; }
+  const pz = m.ris?.parziali && m.ris.sa === +va && m.ris.sb === +vb ? m.ris.parziali : null;
+  m.ris = { tipo: 'normale', sa: +va, sb: +vb, ...(pz ? { parziali: pz } : {}) };
+  salva(); renderTurni();
+  renderTesta();
+}
+
+function salvaParziali(card) {
+  const t = T(), id = card.dataset.m;
+  const m = t.turni[turnoVisto - 1].abbinamenti.find(x => x.id === id);
+  const err = card.querySelector('.err');
+  const arr = Array.from({ length: t.cfg.bestOf }, (_, i) => [0, 1].map(k => { const v = card.querySelector(`[data-pz="${k}"][data-i="${i}"]`)?.value ?? ''; return v === '' ? '' : +v; }));
+  while (arr.length && arr[arr.length - 1][0] === '' && arr[arr.length - 1][1] === '') arr.pop();
+  bozze[id] = arr;
+  err.textContent = '';
+  if (!arr.length) { delete bozze[id]; if (m.ris?.parziali) { delete m.ris.parziali; salva(); renderTurni(); } return; }
+  if (arr.some(s => (s[0] === '') !== (s[1] === ''))) return; // set a metà: si aspetta l'altro punteggio
+  const r = Engine.analizzaParziali(arr, t.cfg.bestOf, t.cfg.puntiSet || 11);
+  if (r.errore) { err.textContent = r.errore; return; }
+  if (!r.finita) { err.textContent = `${r.sa}-${r.sb} nei set inseriti: la partita non è ancora finita.`; err.style.color = 'var(--mut)'; return; }
+  err.style.color = '';
+  m.ris = { tipo: 'normale', sa: r.sa, sb: r.sb, parziali: r.set };
+  delete bozze[id]; aperti.delete(id);
+  salva(); renderTurni(); renderTesta();
+}
+
+function aggiungiAtleta(nome, societa, ranking, extra = {}) {
+  nome = String(nome || '').trim();
+  if (!nome) return false;
+  const r = String(ranking ?? '').trim().replace(',', '.');
+  T().atleti.push({ id: uid(), nome, societa: String(societa || '').trim(), ranking: r === '' || isNaN(+r) ? null : +r, stato: 'attivo', ...extra });
+  return true;
+}
+
+/* ---------- Classifica FITeT (istantanea incorporata) ---------- */
+const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/['’`]/g, '').replace(/[^A-Z0-9]+/g, ' ').trim();
+const titolo = s => String(s).toLowerCase().replace(/(^|[\s'-])([a-zà-ü])/g, (m, a, b) => a + b.toUpperCase());
+const FIT = FITET.righe.split('\n').map(r => {
+  const [sp, id, nome, nato, sett, cat, punti, soc] = r.split('|');
+  return { sesso: sp[0], pos: +sp.slice(1), fid: +id, nome, nato, sett, cat, punti: +punti, soc: FITET.socs[+soc] || '', k: norm(nome) };
+});
+const FIT_ID = new Map(FIT.map(f => [f.fid, f]));
+function cercaFitet(q) {
+  const tok = norm(q).split(' ').filter(Boolean);
+  if (!tok.length || norm(q).length < 2) return [];
+  return FIT.filter(f => { const w = f.k.split(' '); return tok.every(t => w.some(x => x.startsWith(t))); }).slice(0, 12);
+}
+function trovaPerNome(nome) {
+  const k = norm(nome); if (!k) return null;
+  const inv = k.split(' ').reverse().join(' ');
+  const m = FIT.filter(f => f.k === k || f.k === inv || f.k.split(' ').sort().join(' ') === k.split(' ').sort().join(' '));
+  return m.length === 1 ? m[0] : null;
+}
+const datiFitet = f => ({ nome: titolo(f.nome), societa: f.soc, ranking: f.punti, fitetId: f.fid });
+const fmtPunti = x => x.toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+let fSel = -1, fLista = [];
+function renderRicerca() {
+  const q = $('fCerca').value, ul = $('fRis');
+  fLista = cercaFitet(q);
+  if (norm(q).length < 2) { ul.hidden = true; ul.innerHTML = ''; return; }
+  const gia = new Set(T().atleti.map(a => a.fitetId).filter(Boolean));
+  ul.hidden = false;
+  if (!fLista.length) { ul.innerHTML = `<li class="vuoto">Nessun atleta trovato. Se non ha ranking FITeT o non è nell'elenco, inseriscilo a mano qui sotto.</li>`; return; }
+  ul.innerHTML = fLista.map((f, i) => `<li role="option" data-i="${i}" class="${gia.has(f.fid) ? 'gia' : ''}" aria-selected="${i === fSel}">
+      <b>${esc(titolo(f.nome))}</b>
+      <span class="pt">${fmtPunti(f.punti)}<small>${f.cat}ª cat · pos. ${f.pos} ${f.sesso === 'F' ? 'F' : 'M'}</small></span>
+      <small>${esc(f.nato)} · ${esc(f.soc || 'società non indicata')}${gia.has(f.fid) ? ' · già iscritto' : ''}</small></li>`).join('');
+}
+function scegliFitet(i) {
+  const f = fLista[i]; if (!f) return;
+  if (T().atleti.some(a => a.fitetId === f.fid)) return;
+  const d = datiFitet(f);
+  aggiungiAtleta(d.nome, d.societa, d.ranking, { fitetId: d.fitetId });
+  $('fCerca').value = ''; fSel = -1; renderRicerca();
+  salva(); renderAtleti(); renderTesta(); $('fCerca').focus();
+}
+
+function scarica(nomeFile, dati) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([dati], { type: nomeFile.endsWith('.csv') ? 'text/csv' : 'application/json' }));
+  a.download = nomeFile;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+
+function csvClassifica() {
+  const t = T(), cl = Engine.classifica(t), crit = t.cfg.spareggi.filter(c => Engine.SPAREGGI[c]);
+  const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const atl = Object.fromEntries(t.atleti.map(a => [a.id, a]));
+  const righe = [['Pos', 'Atleta', 'Società', 'Ranking FITeT', 'Punti', ...crit.map(c => Engine.SPAREGGI[c]), 'Vittorie', 'Sconfitte', 'Set vinti', 'Set persi', 'Punti fatti', 'Punti subiti'].map(q).join(';')];
+  for (const c of cl) righe.push([c.pos, atl[c.id].nome, atl[c.id].societa, Engine.haRanking(atl[c.id]) ? atl[c.id].ranking : '', fmt(c.punti), ...(c.spareggi || []).map(fmt), c.vittorie, c.sconfitte, c.setV, c.setP, c.pf, c.ps].map(q).join(';'));
+  return righe.join('\n');
+}
+
+/* ---------- Eventi ---------- */
+document.querySelector('nav').addEventListener('click', e => {
+  const b = e.target.closest('[data-tab]'); if (!b) return;
+  vista = b.dataset.tab; renderTutto();
+});
+
+$('v-turni').addEventListener('click', async e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const t = T(), act = b.dataset.act;
+  if (act === 'vedi') { turnoVisto = +b.dataset.n; renderTurni(); }
+  if (act === 'genera') genera();
+  if (act === 'annulla') {
+    const k = t.turni.length, conRis = t.turni[k - 1].abbinamenti.filter(m => m.ris).length;
+    const ok = await chiedi(`Annullare il turno ${k}?`, `<p>Gli accoppiamenti del turno ${k}${conRis ? ` e i ${conRis} risultati già inseriti` : ''} verranno cancellati. Potrai rigenerarlo subito dopo.</p>`, [{ t: 'Tieni il turno' }, { t: 'Annulla turno', cls: 'pri' }]);
+    if (ok === 1) { t.turni.pop(); turnoVisto = t.turni.length; salva(); renderTutto(); }
+  }
+  if (act === 'cancella') { const card = b.closest('[data-m]'); const m = t.turni[turnoVisto - 1].abbinamenti.find(x => x.id === card.dataset.m); m.ris = null; delete bozze[m.id]; salva(); renderTurni(); }
+  if (act === 'parz') {
+    const id = b.closest('[data-m]').dataset.m;
+    if (aperti.has(id)) aperti.delete(id); else aperti.add(id);
+    renderTurni();
+    if (aperti.has(id)) document.getElementById(`pa-${id}-0`)?.focus();
+  }
+  if (act === 'tavoli') {
+    const tav = Math.max(1, t.cfg.tavoli | 0);
+    t.turni[turnoVisto - 1].abbinamenti.forEach((m, k) => { m.tavolo = (k % tav) + 1; m.batteria = Math.floor(k / tav) + 1; });
+    salva(); renderTurni();
+  }
+});
+$('v-turni').addEventListener('change', e => {
+  const card = e.target.closest('[data-m]'); if (!card) return;
+  if (e.target.dataset.pz !== undefined) salvaParziali(card); else salvaRisultato(card);
+});
+
+$('v-classifica').addEventListener('change', e => {
+  if (e.target.id === 'selFino') { $('v-classifica').dataset.fino = e.target.value; renderClassifica(); }
+});
+$('v-classifica').addEventListener('click', async e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  if (b.dataset.act === 'csv') scarica(`classifica-${(T().nome || 'torneo').replace(/[^\w-]+/g, '_')}.csv`, '\ufeff' + csvClassifica(), 'CSV');
+  if (b.dataset.act === 'copia') {
+    try { await navigator.clipboard.writeText(csvClassifica().replace(/;/g, '\t').replace(/"/g, '')); b.textContent = 'Copiata'; setTimeout(() => { b.textContent = 'Copia'; }, 1500); }
+    catch (err) { avvisa('Copia non riuscita', 'Gli appunti non sono disponibili in questa vista.'); }
+  }
+});
+
+$('formAtleta').addEventListener('submit', e => {
+  e.preventDefault();
+  if (aggiungiAtleta($('aNome').value, $('aSoc').value, $('aRank').value)) {
+    $('aNome').value = ''; $('aRank').value = '';
+    salva(); renderAtleti(); renderTesta(); $('aNome').focus();
+  }
+});
+$('btnElenco').addEventListener('click', () => {
+  let k = 0, trovati = 0;
+  for (const riga of $('elenco').value.split(/\r?\n/)) {
+    const p = riga.split(/;|\t/);
+    const f = (!p[2] || !String(p[2]).trim()) ? trovaPerNome(p[0]) : null;
+    if (f && T().atleti.some(a => a.fitetId === f.fid)) continue;
+    const ok = f ? aggiungiAtleta(titolo(f.nome), (p[1] || '').trim() || f.soc, f.punti, { fitetId: f.fid }) : aggiungiAtleta(p[0], p[1], p[2]);
+    if (ok) { k++; if (f) trovati++; }
+  }
+  if (k) { $('elenco').value = ''; salva(); renderAtleti(); renderTesta(); }
+  avvisa('Elenco importato', `${k} atleti aggiunti, di cui ${trovati} trovati nella classifica FITeT con punti e società.`);
+});
+$('fNota').textContent = `Classifica FITeT al ${FITET.data}: ${FIT.length} atleti tesserati in ${FITET.zona}, con punti e società. Clicca un nome per iscriverlo.`;
+$('fCerca').addEventListener('input', () => { fSel = -1; renderRicerca(); });
+$('fCerca').addEventListener('keydown', e => {
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (!fLista.length) return; fSel = (fSel + (e.key === 'ArrowDown' ? 1 : -1) + fLista.length) % fLista.length; renderRicerca(); }
+  if (e.key === 'Enter') { e.preventDefault(); scegliFitet(fSel >= 0 ? fSel : (fLista.length === 1 ? 0 : -1)); }
+  if (e.key === 'Escape') { $('fCerca').value = ''; renderRicerca(); }
+});
+$('fRis').addEventListener('click', e => { const li = e.target.closest('[data-i]'); if (li) scegliFitet(+li.dataset.i); });
+$('listaAtleti').addEventListener('change', e => {
+  const tr = e.target.closest('[data-a]'); if (!tr) return;
+  const a = T().atleti.find(x => x.id === tr.dataset.a), f = e.target.dataset.f;
+  if (f === 'nome') { if (e.target.value.trim()) a.nome = e.target.value.trim(); }
+  if (f === 'societa') a.societa = e.target.value.trim();
+  if (f === 'ranking') { const v = e.target.value.trim(); a.ranking = v === '' ? null : +v; }
+  if (f === 'stato') { a.stato = e.target.value; if (a.stato === 'ritirato') delete a.assente; }
+  if (f === 'presente') { if (e.target.checked) delete a.assente; else a.assente = true; }
+  salva(); renderTesta();
+  if (f === 'ranking' || f === 'stato') renderAtleti();
+});
+$('listaAtleti').addEventListener('click', async e => {
+  if (e.target.closest('[data-act=aggFitet]')) {
+    let agg = 0, coll = 0;
+    for (const a of T().atleti) {
+      const f = a.fitetId ? FIT_ID.get(a.fitetId) : trovaPerNome(a.nome);
+      if (!f) continue;
+      if (!a.fitetId) coll++;
+      a.fitetId = f.fid;
+      if (a.ranking !== f.punti || a.societa !== f.soc) { a.ranking = f.punti; if (f.soc) a.societa = f.soc; agg++; }
+    }
+    salva(); renderAtleti(); renderTesta();
+    const tot = T().atleti.filter(a => a.fitetId).length;
+    avvisa('Dati FITeT aggiornati', `${tot} atleti collegati alla classifica FITeT del ${FITET.data} (${coll} trovati ora per nome), ${agg} con punti o società cambiati. Chi non è stato trovato resta com'era.`);
+    return;
+  }
+  const b = e.target.closest('[data-act=togli]'); if (!b) return;
+  const t = T(), id = b.closest('[data-a]').dataset.a;
+  const ok = await chiedi('Eliminare l\'atleta?', `<p>${esc(nomeDi(t, id))} verrà tolto dall'elenco.</p>`, [{ t: 'No' }, { t: 'Elimina', cls: 'pri' }]);
+  if (ok === 1) { t.atleti = t.atleti.filter(a => a.id !== id); salva(); renderAtleti(); renderTesta(); }
+});
+
+const campiCfg = { cTurni: ['turni', 1], cTavoli: ['tavoli', 1], cBestOf: ['bestOf', 1], cSetPunti: ['puntiSet', 1], cPV: ['pV'], cPS: ['pS'], cPSet: ['pSet'], cPBye: ['pBye'], cPF: ['pForfait'] };
+$('v-impostazioni').addEventListener('change', e => {
+  const t = T(), id = e.target.id, c = t.cfg;
+  if (id === 'cNome') t.nome = e.target.value.trim() || 'Torneo';
+  if (id === 'cData') t.data = e.target.value;
+  if (campiCfg[id]) {
+    const [k, min] = campiCfg[id];
+    let v = parseFloat(String(e.target.value).replace(',', '.'));
+    if (isNaN(v)) v = Engine.cfgDefault()[k];
+    if (min) v = Math.max(min, Math.round(v));
+    if (k === 'bestOf' && t.turni.some(r => r.abbinamenti.some(m => m.ris?.tipo === 'normale'))) {
+      avvisa('Formato cambiato', 'Ci sono già risultati inseriti col formato precedente: restano validi così come sono, il nuovo formato vale per i risultati che inserirai.');
+    }
+    c[k] = v;
+  }
+  if (id === 'cRank') c.rankingOrdine = e.target.value;
+  if (e.target.classList.contains('sp')) c.spareggi = [0, 1, 2, 3].map(i => $('cSp' + i).value).filter(Boolean).filter((v, i, a) => a.indexOf(v) === i);
+  salva(); renderTesta(); renderImpostazioni();
+});
+$('btnElimina').addEventListener('click', async () => {
+  const t = T();
+  const ok = await chiedi(`Eliminare “${t.nome}”?`, '<p>Il torneo, i suoi atleti e tutti i risultati verranno cancellati definitivamente. Esportalo prima se vuoi tenerne una copia.</p>', [{ t: 'Annulla' }, { t: 'Elimina', cls: 'pri' }]);
+  if (ok !== 1) return;
+  delete S.tornei[t.id];
+  if (t.online && sb && sessione) { const r = await sb.from('tornei').delete().eq('id', t.id); if (r.error) avvisa('Pagina pubblica non rimossa', r.error.message); }
+  if (!Object.keys(S.tornei).length) { const n = nuovoTorneo('Nuovo torneo'); S.tornei[n.id] = n; }
+  S.corrente = Object.values(S.tornei).sort((a, b) => (b.aggiornato || 0) - (a.aggiornato || 0))[0].id;
+  salvaLocale(); vista = 'turni'; turnoVisto = null; renderTutto();
+});
+
+function nuovoTorneo(nome) {
+  return { id: uid(), nome, data: oggi(), cfg: Engine.cfgDefault(), atleti: [], turni: [], aggiornato: Date.now() };
+}
+$('btnNuovo').addEventListener('click', async () => {
+  const ok = await chiedi('Nuovo torneo', '<label>Nome del torneo<input id="dlgNome" value="Torneo ' + esc(new Date().toLocaleDateString('it-IT')) + '"></label><p class="note">Turni, tavoli e punteggi si impostano subito dopo, in Impostazioni.</p>', [{ t: 'Annulla' }, { t: 'Crea', cls: 'pri' }]);
+  if (ok !== 1) return;
+  const n = nuovoTorneo($('dlgNome').value.trim() || 'Torneo');
+  S.tornei[n.id] = n; S.corrente = n.id;
+  salva(n); vista = 'impostazioni'; turnoVisto = null; renderTutto();
+});
+$('selTorneo').addEventListener('change', e => { S.corrente = e.target.value; turnoVisto = null; salvaLocale(); renderTutto(); });
+$('btnEsporta').addEventListener('click', () => {
+  const t = T();
+  scarica(`torneo-${(t.nome || 'torneo').replace(/[^\w-]+/g, '_')}.json`, JSON.stringify(t, null, 1), 'torneo');
+});
+$('btnImporta').addEventListener('click', () => $('fileImporta').click());
+$('fileImporta').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return;
+  e.target.value = '';
+  try {
+    const t = JSON.parse(await f.text());
+    if (!t || !Array.isArray(t.atleti) || !Array.isArray(t.turni) || !t.cfg) throw new Error();
+    t.cfg = { ...Engine.cfgDefault(), ...t.cfg };
+    if (!t.id || S.tornei[t.id]) {
+      if (t.id && S.tornei[t.id]) {
+        const ok = await chiedi('Torneo già presente', `<p>“${esc(t.nome)}” esiste già. Vuoi sostituirlo con il file o importarlo come copia?</p>`, [{ t: 'Annulla' }, { t: 'Importa come copia' }, { t: 'Sostituisci', cls: 'pri' }]);
+        if (ok === null || ok === 0) return;
+        if (ok === 1) { t.id = uid(); t.nome += ' (copia)'; }
+      } else t.id = uid();
+    }
+    delete t.esempio; delete t.online;
+    S.tornei[t.id] = t; S.corrente = t.id; turnoVisto = null;
+    salva(t); renderTutto();
+  } catch (err) { avvisa('File non valido', 'Il file scelto non è un torneo esportato da questa pagina.'); }
+});
+
+/* ---------- Online: accesso, pubblicazione, codici, QR ---------- */
+function renderOnline() {
+  const el = $('v-online'), t = T();
+  if (!sb) {
+    el.innerHTML = `<h2 class="head2" style="margin-top:0">Collega il database</h2><p class="sub">Il sito non ha ancora i dati di Supabase: inseriscili nel file <code>js/config.js</code> (vedi README).</p>`;
+    return;
+  }
+  if (!sessione) {
+    el.innerHTML = `<h2 class="head2" style="margin-top:0">Accesso organizzatore</h2>
+      <p class="sub">Accedi per pubblicare i tornei sulla pagina pubblica. I partecipanti non devono registrarsi: usano il QR code e il codice personale.</p>
+      <div class="panel"><form id="fLogin" class="form">
+        <label>Email<input id="lEmail" type="email" autocomplete="username" required></label>
+        <label>Password<input id="lPass" type="password" autocomplete="current-password" required minlength="8"></label>
+        <button class="pri" type="submit">Accedi</button>
+        <button type="button" id="btnRegistra">Crea account organizzatore</button>
+      </form><p class="err" id="lErr"></p></div>`;
+    $('fLogin').addEventListener('submit', async e => {
+      e.preventDefault();
+      const { error } = await sb.auth.signInWithPassword({ email: $('lEmail').value.trim(), password: $('lPass').value });
+      if (error) $('lErr').textContent = error.message === 'Invalid login credentials' ? 'Email o password non corrette.' : error.message;
+    });
+    $('btnRegistra').addEventListener('click', async () => {
+      if (!$('fLogin').reportValidity()) return;
+      const { data, error } = await sb.auth.signUp({ email: $('lEmail').value.trim(), password: $('lPass').value, options: { emailRedirectTo: location.href.split('#')[0] } });
+      $('lErr').textContent = error ? error.message : (data.session ? '' : 'Account creato: conferma l\'indirizzo dal link che ti è arrivato per email, poi accedi.');
+    });
+    return;
+  }
+  const url = Comune.urlPubblico(t.id);
+  const codici = t.codici || {};
+  const senza = t.atleti.filter(a => !codici[a.id]).length;
+  el.innerHTML = `<div class="row sp"><h2 class="head2" style="margin:0">Pagina pubblica</h2><span class="note">Connesso come ${esc(sessione.user.email)} <button id="btnLogout">Esci</button></span></div>
+    ${t.esempio ? `<div class="warn">Questo è il torneo di esempio: per pubblicare crea un torneo tuo con “Nuovo torneo” o importalo.</div>` : `
+    <div class="panel">
+      <label class="check"><input type="checkbox" id="oOnline" ${t.online ? 'checked' : ''}> <span>Pubblica online “${esc(t.nome)}” e aggiornalo a ogni modifica</span></label>
+      ${t.online ? `<div class="row" style="margin-top:16px;align-items:flex-start;gap:24px">
+        <div id="qrGrande" style="background:#fff;padding:8px;border-radius:8px">${Comune.qrSvg(url, 200)}</div>
+        <div style="flex:1;min-width:240px"><p style="margin-top:0"><b>Link per i partecipanti</b><br><a href="${esc(url)}" target="_blank" rel="noopener" style="overflow-wrap:anywhere">${esc(url)}</a></p>
+        <div class="row"><button id="btnCopiaLink">Copia link</button><button id="btnStampaQR">Stampa QR da appendere</button></div>
+        <p class="note">Il QR apre turni, classifica e giocatori. Per modificare il proprio profilo ogni atleta usa il suo foglietto personale.</p></div>
+      </div>` : ''}
+    </div>
+    ${t.online ? `<h3 style="font-size:24px;margin:20px 0 8px">Codici personali</h3>
+      <p class="sub">Ogni atleta riceve un foglietto con il suo codice e un QR che apre direttamente il suo profilo. ${senza ? `<b>${senza} atleti senza codice.</b>` : 'Tutti gli atleti hanno un codice.'}</p>
+      <div class="row" style="margin-bottom:12px">${senza ? `<button class="pri" id="btnCodici">Genera ${senza} codici</button>` : ''}<button id="btnStampaCodici" ${Object.keys(codici).length ? '' : 'disabled'}>Stampa foglietti</button></div>
+      <div class="scroll"><table><thead><tr><th>Atleta</th><th>Codice</th><th>Profilo</th><th></th></tr></thead><tbody id="tabCodici">
+      ${t.atleti.map(a => `<tr data-a="${esc(a.id)}"><td>${esc(a.nome)}</td><td><code style="font-size:17px;letter-spacing:.08em">${esc(codici[a.id] || '—')}</code></td><td class="prof" data-a="${esc(a.id)}">…</td><td><button data-act="rigenera">${codici[a.id] ? 'Nuovo codice' : 'Genera'}</button></td></tr>`).join('')}
+      </tbody></table></div>` : ''}`}`;
+  $('btnLogout').addEventListener('click', () => sb.auth.signOut());
+  if (t.esempio) return;
+  $('oOnline').addEventListener('change', async e => {
+    t.online = e.target.checked;
+    if (t.online) { salva(); }
+    else {
+      salvaLocale();
+      const ok = await chiedi('Togliere il torneo dalla pagina pubblica?', '<p>I partecipanti non lo vedranno più e i profili creati verranno cancellati. Sul tuo dispositivo resta tutto.</p>', [{ t: 'Lascialo online' }, { t: 'Togli', cls: 'pri' }]);
+      if (ok === 1) { const r = await sb.from('tornei').delete().eq('id', t.id); if (r.error) avvisa('Errore', r.error.message); stato('Salvato su questo dispositivo'); }
+      else { t.online = true; salva(); }
+    }
+    renderOnline();
+  });
+  if (!t.online) return;
+  $('btnCopiaLink').addEventListener('click', async e => { try { await navigator.clipboard.writeText(url); e.target.textContent = 'Copiato'; } catch (err) { avvisa('Copia non riuscita', url); } });
+  $('btnStampaQR').addEventListener('click', () => stampa(`<div class="poster"><h1>${esc(t.nome)}</h1><p>Inquadra per vedere turni e classifica in diretta</p>${Comune.qrSvg(url, 420)}<p class="u">${esc(url)}</p></div>`));
+  $('btnCodici')?.addEventListener('click', () => { t.codici = t.codici || {}; for (const a of t.atleti) if (!t.codici[a.id]) t.codici[a.id] = Comune.nuovoCodice(); salva(); renderOnline(); });
+  $('btnStampaCodici').addEventListener('click', () => {
+    const seed = Engine.seedIndex(t);
+    const lista = [...t.atleti].filter(a => codici[a.id]).sort((x, y) => x.nome.localeCompare(y.nome));
+    stampa(`<div class="slips">${lista.map(a => `<div class="slip">${Comune.qrSvg(Comune.urlPubblico(t.id, { a: a.id, c: codici[a.id] }), 130)}<div><b>${esc(a.nome)}</b><span>${esc(t.nome)}</span><span>Il tuo codice</span><code>${esc(codici[a.id])}</code><small>Inquadra il QR per scegliere nickname, avatar e motto. Tienilo per te.</small></div></div>`).join('')}</div>`);
+  });
+  $('tabCodici').addEventListener('click', async e => {
+    const b = e.target.closest('[data-act]'); if (!b) return;
+    const a = b.closest('[data-a]').dataset.a;
+    if (b.dataset.act === 'rigenera') {
+      if (codici[a]) { const ok = await chiedi('Dare un nuovo codice?', '<p>Il vecchio codice e il suo QR smetteranno di funzionare. Ristampa il foglietto per questo atleta.</p>', [{ t: 'Annulla' }, { t: 'Nuovo codice', cls: 'pri' }]); if (ok !== 1) return; }
+      t.codici = t.codici || {}; t.codici[a] = Comune.nuovoCodice(); salva(); renderOnline();
+    }
+    if (b.dataset.act === 'cancProf') {
+      const r = await sb.from('profili').delete().eq('torneo_id', t.id).eq('atleta_id', a);
+      if (r.error) avvisa('Errore', r.error.message); else renderOnline();
+    }
+  });
+  sb.from('profili').select('atleta_id,nickname,motto,avatar').eq('torneo_id', t.id).then(({ data }) => {
+    const pr = Object.fromEntries((data || []).map(r => [r.atleta_id, r]));
+    document.querySelectorAll('#tabCodici .prof').forEach(td => {
+      const p = pr[td.dataset.a];
+      td.innerHTML = p ? `<div class="row" style="gap:8px">${Comune.avatar(p.avatar, nomeDi(t, td.dataset.a), 32)}<span>${esc(p.nickname || '')}${p.motto ? ` · <i>${esc(p.motto)}</i>` : ''}</span><button class="del" data-act="cancProf" title="Cancella nickname, motto e avatar">Cancella</button></div>` : '<span class="note">non ancora scelto</span>';
+    });
+  });
+}
+function stampa(html) {
+  const s = $('stampa'); s.innerHTML = html; s.hidden = false;
+  document.body.classList.add('stampando');
+  const fine = () => { document.body.classList.remove('stampando'); s.hidden = true; s.innerHTML = ''; removeEventListener('afterprint', fine); };
+  addEventListener('afterprint', fine);
+  setTimeout(() => window.print(), 50);
+}
+
+/* ---------- Avvio ---------- */
+function avvia(dati) {
+  caricaLocale();
+  if (!Object.keys(S.tornei).length) { const es = creaEsempio(); S.tornei[es.id] = es; S.corrente = es.id; salvaLocale(); }
+  if (!S.tornei[S.corrente]) S.corrente = Object.keys(S.tornei)[0];
+  if (dati?.vista) vista = dati.vista;
+  if (dati?.turnoVisto) turnoVisto = dati.turnoVisto;
+  window.claude?.hot?.snapshot?.(() => ({ vista, turnoVisto }));
+  renderTutto();
+  avviaOnline();
+}
+window.claude?.hot?.ready ? window.claude.hot.ready(avvia) : avvia(window.claude?.hot?.data ?? {});
+}
+</script>
+</body>
+</html>

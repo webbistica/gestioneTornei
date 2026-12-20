@@ -1,0 +1,1477 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Torneo svizzero ping pong</title>
+<meta name="claude:search" content="Gestionale per tornei di tennistavolo a sistema svizzero, con accoppiamenti automatici in stile olandese FIDE che evitano gli scontri ripetuti. Si impostano turni, tavoli, punteggi e spareggi, si iscrivono gli atleti cercandoli nella classifica FITeT incorporata (punti e società), si inseriscono i risultati con i punteggi dei singoli set e si legge la classifica con Buchholz e scontro diretto. Ogni incontro appare come un tavolo da ping pong blu visto dall'alto. Simile a Vega o Swiss-Manager.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0b1626);--ink:light-dark(#10213a,#e8eef7);--mut:light-dark(#4d5d74,#9fb0c6);
+--blu:#174f96;--bluD:light-dark(#123f78,#0f3566);--hero:light-dark(#174f96,#0f2d55);--pan:light-dark(#eef3fa,#12223a);
+--line:light-dark(#d6dfeb,#24395a);--acc:#ff6b1a;--accInk:light-dark(#c4470a,#ff8a45);--ok:light-dark(#1d7a46,#4cc488);--bad:light-dark(#b42318,#ff7a6e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Semi Condensed",Inter,sans-serif;font-weight:700;line-height:1.05;margin:0}
+.band{padding-left:max(4vw,16px);padding-right:max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+button,select,input{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-weight:600}
+button.pri{background:var(--acc);border-color:var(--acc);color:#1b0b00}
+button.pri:disabled{opacity:.45;cursor:not-allowed}
+button.ghost{background:transparent;border-color:rgba(255,255,255,.45);color:#fff}
+button.del{color:var(--bad)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+input,select{min-height:44px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+label{display:grid;gap:4px;font-size:14px;font-weight:600;color:var(--mut)}
+label input,label select{color:var(--ink);font-weight:400}
+.hero{background:var(--hero);color:#fff;padding-top:22px;padding-bottom:0}
+.top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+.top h1{font-size:clamp(32px,5vw,50px)}
+.meta{margin:6px 0 0;color:#d3e2f7;font-size:15px}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.tools select{background:#0e3a73;border-color:rgba(255,255,255,.35);color:#fff;max-width:240px}
+.sync{font-size:13px;color:#d3e2f7;margin-top:10px}
+nav{display:flex;gap:4px;margin-top:18px;overflow-x:auto}
+nav button{border:0;border-radius:10px 10px 0 0;background:transparent;color:#d9e6f8;padding:0 18px;flex:none}
+nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
+main{padding-top:24px;padding-bottom:60px}
+section[hidden]{display:none}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.sp{justify-content:space-between}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
+.chips button{flex:none;min-width:54px;padding:0 12px}
+.chips button[aria-pressed=true]{background:var(--blu);border-color:var(--blu);color:#fff}
+.chips .fatto::after{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ok);margin-left:6px;vertical-align:middle}
+.chips .attesa::after{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--acc);margin-left:6px;vertical-align:middle}
+.head2{margin:18px 0 6px;font-size:clamp(26px,3.4vw,36px)}
+.sub{color:var(--mut);margin:0 0 16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:16px}
+.m{border:1px solid var(--line);border-radius:14px;padding:12px;background:var(--bg)}
+.m.ok{border-color:light-dark(#b7d8c4,#245a3c)}
+.mh{display:flex;justify-content:space-between;align-items:baseline;font-size:14px;color:var(--mut);margin-bottom:8px}
+.mh b{font-family:"Barlow Semi Condensed",sans-serif;font-size:22px;color:var(--ink)}
+.tbl{position:relative;display:grid;grid-template-columns:1fr 1fr;background:linear-gradient(135deg,#1d5cab,#134583);border:3px solid #fff;border-radius:4px;box-shadow:0 0 0 1px var(--line),0 8px 0 -3px light-dark(#c9d5e4,#061021);min-height:104px;color:#fff}
+.tbl::before{content:"";position:absolute;left:0;right:0;top:50%;border-top:2px solid rgba(255,255,255,.85)}
+.net{position:absolute;left:calc(50% - 3px);top:-8px;bottom:-8px;width:6px;background:repeating-linear-gradient(0deg,#e9eef5 0 3px,#3a4757 3px 5px);border-radius:2px;box-shadow:2px 0 0 rgba(0,0,0,.25)}
+.pl{position:relative;z-index:1;padding:10px 14px;display:flex;flex-direction:column;justify-content:center;gap:2px}
+.pl.b{text-align:right;align-items:flex-end}
+.pl .nm{font-weight:600;font-size:16px;line-height:1.2;text-shadow:0 1px 0 rgba(0,0,0,.35);overflow-wrap:anywhere}
+.pl small{font-size:13px;color:#cfe0f6}
+.pl.w .nm::after{content:"";display:inline-block;width:11px;height:11px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#ffd2b3,var(--acc) 60%);margin-left:6px;vertical-align:1px}
+.pl.b.w .nm::after{margin-left:0}
+.pl.b.w .nm::before{content:"";display:inline-block;width:11px;height:11px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#ffd2b3,var(--acc) 60%);margin-right:6px;vertical-align:1px}
+.pl.b.w .nm::after{display:none}
+.rs{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
+.rs select{width:64px}
+.rs .tp{flex:1;min-width:130px}
+.pz{margin-top:8px}
+.lnk{min-height:36px;padding:0 10px;border:0;background:transparent;color:var(--accInk);text-decoration:underline;font-weight:500;font-size:15px}
+.pzs{font-variant-numeric:tabular-nums}
+.pzg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:6px}
+.pzg div{display:flex;align-items:center;gap:6px}
+.pzg span{font-size:13px;color:var(--mut);width:22px}
+.pzg input{width:54px;min-height:40px;text-align:center;padding:4px}
+.err{color:var(--bad);font-size:14px;margin:6px 0 0;min-height:0}
+.note{font-size:14px;color:var(--mut)}
+.byec{border:2px dashed var(--line);border-radius:14px;padding:14px;display:grid;gap:4px;align-content:center}
+.byec b{font-family:"Barlow Semi Condensed",sans-serif;font-size:22px}
+.bar{z-index:5;position:relative;background:var(--bg);border-top:1px solid var(--line);margin-top:20px;padding:12px 0}
+.warn{background:light-dark(#fff1e8,#3a1d0c);border-left:4px solid var(--acc);padding:10px 14px;border-radius:6px;margin:12px 0}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th{font-size:13px;color:var(--mut);font-weight:600;white-space:nowrap}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.cl td{white-space:nowrap}.cl td:nth-child(2){white-space:normal;min-width:160px}
+.cl td.pt{font-weight:700;font-size:18px}
+.cl tr.rit td{opacity:.55}
+.pos{font-family:"Barlow Semi Condensed",sans-serif;font-size:22px;font-weight:700}
+.cl tbody tr:nth-child(-n+3) .pos{color:var(--accInk)}
+.cx{font-size:13px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.cx.V{color:var(--ok);font-weight:600}.cx.P{color:var(--bad)}
+.soc{display:block;font-size:13px;color:var(--mut)}
+.at input{min-height:40px;width:100%}
+.at td{padding:6px}
+.at .rk{width:110px}
+.fit{position:relative}
+.fit input{width:100%}
+.fris{list-style:none;margin:6px 0 0;padding:0;border:1px solid var(--line);border-radius:10px;background:var(--bg);max-height:420px;overflow:auto}
+.fris li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:10px 14px;border-bottom:1px solid var(--line);cursor:pointer;align-items:center}
+.fris li:last-child{border-bottom:0}
+.fris li:hover,.fris li[aria-selected=true]{background:var(--pan)}
+.fris li b{font-weight:600}.fris li small{grid-column:1;color:var(--mut);font-size:13px}
+.fris li .pt{grid-row:1/3;grid-column:2;text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.fris li .pt small{display:block;font-weight:400}
+.fris li.gia{cursor:default;opacity:.6}
+.fris .vuoto{cursor:default;color:var(--mut)}
+.panel{background:var(--pan);border-radius:14px;padding:18px;margin-bottom:18px}
+.form{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,190px),1fr));gap:14px;align-items:end}
+.check{display:flex;gap:10px;align-items:center;font-weight:500;color:var(--ink)}
+.check input{width:22px;height:22px;min-height:0}
+textarea{font:inherit;font-size:16px;width:100%;min-height:140px;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+dialog{border:0;border-radius:14px;padding:22px;max-width:min(480px,92vw);background:var(--bg);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35)}
+dialog::backdrop{background:rgba(6,16,30,.55)}
+dialog h3{font-size:26px;margin-bottom:8px}
+.steps{display:grid;gap:8px;padding:0;margin:0;list-style:none}
+.steps li{display:grid;grid-template-columns:28px 1fr;gap:8px}
+.steps li span{width:24px;height:24px;border-radius:50%;background:var(--blu);color:#fff;display:grid;place-items:center;font-size:13px;font-weight:700}
+.empty{padding:30px;text-align:center;border:2px dashed var(--line);border-radius:14px;color:var(--mut)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
+@media(min-width:700px){.bar{position:sticky;bottom:0}}
+@media(prefers-reduced-motion:no-preference){.m{transition:border-color .2s}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band hero">
+  <div class="wrap">
+    <div class="top">
+      <div>
+        <h1 id="titolo">Torneo svizzero</h1>
+        <p class="meta" id="meta">Caricamento…</p>
+      </div>
+      <div class="tools">
+        <select id="selTorneo" aria-label="Torneo aperto"></select>
+        <button class="ghost" id="btnNuovo">Nuovo torneo</button>
+        <button class="ghost" id="btnEsporta">Esporta</button>
+        <button class="ghost" id="btnImporta">Importa</button>
+        <input type="file" id="fileImporta" accept=".json,application/json" hidden>
+      </div>
+    </div>
+    <div class="sync" id="sync">Salvato su questo dispositivo</div>
+    <nav role="tablist">
+      <button role="tab" data-tab="turni" aria-selected="true">Turni</button>
+      <button role="tab" data-tab="classifica" aria-selected="false">Classifica</button>
+      <button role="tab" data-tab="atleti" aria-selected="false">Atleti</button>
+      <button role="tab" data-tab="impostazioni" aria-selected="false">Impostazioni</button>
+    </nav>
+  </div>
+</header>
+
+<main class="band">
+  <div class="wrap">
+    <p class="note" id="notaEsempio" hidden>Questo è un torneo di esempio con atleti inventati: crea il tuo con “Nuovo torneo”.</p>
+
+    <section id="v-turni"></section>
+    <section id="v-classifica" hidden></section>
+
+    <section id="v-atleti" hidden>
+      <div class="panel">
+        <h2 class="head2" style="margin-top:0">Iscrivi un atleta</h2>
+        <label for="fCerca" style="margin-top:12px">Cerca nella classifica FITeT</label>
+        <div class="fit">
+          <input id="fCerca" type="search" autocomplete="off" placeholder="Cognome e nome, es. Sfameni Giampiero" aria-describedby="fNota" aria-controls="fRis">
+          <ul id="fRis" class="fris" role="listbox" hidden></ul>
+        </div>
+        <p class="note" id="fNota"></p>
+        <p class="note" style="margin:14px 0 8px">Oppure inserisci a mano chi non è in classifica:</p>
+        <form id="formAtleta" class="form">
+          <label>Nome e cognome<input id="aNome" required autocomplete="off"></label>
+          <label>Società<input id="aSoc" autocomplete="off"></label>
+          <label>Punti ranking FITeT<input id="aRank" type="number" inputmode="numeric" placeholder="vuoto se senza ranking"></label>
+          <button class="pri" type="submit">Aggiungi</button>
+        </form>
+        <details style="margin-top:14px">
+          <summary style="cursor:pointer;font-weight:600">Incolla un elenco (anche da Excel)</summary>
+          <p class="note">Una riga per atleta: <b>nome; società; ranking</b>. Va bene anche separato da tabulazioni. Il ranking può mancare.</p>
+          <textarea id="elenco" placeholder="Mario Rossi; TT Esempio; 1850&#10;Anna Bianchi; ; "></textarea>
+          <div class="row" style="margin-top:8px"><button id="btnElenco" type="button">Aggiungi elenco</button></div>
+        </details>
+      </div>
+      <div id="listaAtleti"></div>
+    </section>
+
+    <section id="v-impostazioni" hidden>
+      <h2 class="head2" style="margin-top:0">Regole del torneo</h2>
+      <p class="sub">Le modifiche ai punteggi ricalcolano subito classifica e spareggi. Tavoli e assenze valgono dal prossimo turno generato.</p>
+      <div class="panel">
+        <div class="form">
+          <label>Nome del torneo<input id="cNome"></label>
+          <label>Data<input id="cData" type="date"></label>
+          <label>Numero di turni<input id="cTurni" type="number" min="1" max="30"></label>
+          <label>Tavoli disponibili<input id="cTavoli" type="number" min="1" max="200"></label>
+          <label>Set ai punti<select id="cSetPunti"><option value="11">11 punti</option><option value="21">21 punti</option></select></label>
+          <label>Partita al meglio di<select id="cBestOf"><option value="1">1 set</option><option value="3">3 set</option><option value="5">5 set</option><option value="7">7 set</option></select></label>
+        </div>
+        <p class="note" id="consiglioTurni"></p>
+      </div>
+      <h3 style="font-size:24px;margin:8px 0 10px">Punteggi</h3>
+      <div class="panel">
+        <div class="form">
+          <label>Punti per vittoria<input id="cPV" type="number" step="0.5"></label>
+          <label>Punti per sconfitta<input id="cPS" type="number" step="0.5"></label>
+          <label>Punti extra per ogni set vinto<input id="cPSet" type="number" step="0.1" min="0"></label>
+          <label>Punti per il bye<input id="cPBye" type="number" step="0.5"></label>
+          <label>Punti a chi perde a forfait<input id="cPF" type="number" step="0.5"></label>
+        </div>
+        <p class="note">Con “punti extra per set” a 0 contano solo vittorie e sconfitte. Ad esempio con 2 per vittoria, 1 per sconfitta e 0 per set si ha il classico 2-1.</p>
+      </div>
+      <h3 style="font-size:24px;margin:8px 0 10px">Ranking e spareggi</h3>
+      <div class="panel">
+        <div class="form">
+          <label>Il ranking FITeT indica<select id="cRank"><option value="desc">Punti (più alto = più forte)</option><option value="asc">Posizione (più basso = più forte)</option></select></label>
+          <label>1° spareggio<select id="cSp0" class="sp"></select></label>
+          <label>2° spareggio<select id="cSp1" class="sp"></select></label>
+          <label>3° spareggio<select id="cSp2" class="sp"></select></label>
+          <label>4° spareggio<select id="cSp3" class="sp"></select></label>
+        </div>
+        <p class="note">A parità di tutti gli spareggi decide il ranking iniziale. Chi è senza ranking FITeT entra in coda all'ordine di partenza, nell'ordine di iscrizione.</p>
+      </div>
+      <h3 style="font-size:24px;margin:8px 0 10px">Come vengono fatti gli accoppiamenti</h3>
+      <ol class="steps">
+        <li><span>1</span><div>Due atleti che hanno già giocato tra loro non si incontrano più; il bye tocca una sola volta per atleta.</div></li>
+        <li><span>2</span><div>Si gioca contro chi ha lo stesso punteggio; se un gruppo è dispari scende un solo atleta, il più debole del gruppo, contro il più forte del gruppo sotto.</div></li>
+        <li><span>3</span><div>Chi è già “sceso” o “salito” nel turno precedente viene evitato, se possibile.</div></li>
+        <li><span>4</span><div>Dentro il gruppo si usa il metodo olandese FIDE: metà alta contro metà bassa (1° contro il primo della seconda metà, e così via).</div></li>
+        <li><span>5</span><div>Con atleti dispari il bye va a chi ha meno punti e ranking più basso. Il calcolo cerca la soluzione migliore fra tutte le possibili (matching ottimo), quindi non resta mai bloccato.</div></li>
+      </ol>
+      <div class="row" style="margin-top:28px">
+        <button class="del" id="btnElimina">Elimina questo torneo</button>
+      </div>
+    </section>
+  </div>
+</main>
+
+<dialog id="dlg"><form method="dialog"><h3 id="dlgT"></h3><div id="dlgB"></div><div class="row" id="dlgA" style="margin-top:18px;justify-content:flex-end"></div></form></dialog>
+
+<script>
+/* Motore del torneo: accoppiamenti svizzeri, punteggi, classifica.
+   Nessuna dipendenza dal DOM: testabile in Node. */
+const Engine = (() => {
+
+  /* ---------- Matching di peso massimo (algoritmo di Edmonds, blossom) ----------
+     Porting dell'implementazione di riferimento di J. van Rantwijk (mwmatching.py). */
+  function maxWeightMatching(edges, maxcardinality) {
+    const nedge = edges.length;
+    let nvertex = 0;
+    for (const [i, j] of edges) nvertex = Math.max(nvertex, i + 1, j + 1);
+    if (!nedge) return new Array(nvertex).fill(-1);
+    let maxweight = 0;
+    for (const e of edges) maxweight = Math.max(maxweight, e[2]);
+    const endpoint = [];
+    for (let p = 0; p < 2 * nedge; p++) endpoint.push(edges[p >> 1][p % 2]);
+    const neighbend = Array.from({ length: nvertex }, () => []);
+    for (let k = 0; k < nedge; k++) {
+      const [i, j] = edges[k];
+      neighbend[i].push(2 * k + 1);
+      neighbend[j].push(2 * k);
+    }
+    const mate = new Array(nvertex).fill(-1);
+    const label = new Array(2 * nvertex).fill(0);
+    const labelend = new Array(2 * nvertex).fill(-1);
+    const inblossom = [...Array(nvertex).keys()];
+    const blossomparent = new Array(2 * nvertex).fill(-1);
+    let blossomchilds = new Array(2 * nvertex).fill(null);
+    const blossombase = [...Array(nvertex).keys()].concat(new Array(nvertex).fill(-1));
+    let blossomendps = new Array(2 * nvertex).fill(null);
+    let bestedge = new Array(2 * nvertex).fill(-1);
+    const blossombestedges = new Array(2 * nvertex).fill(null);
+    const unusedblossoms = [];
+    for (let b = nvertex; b < 2 * nvertex; b++) unusedblossoms.push(b);
+    const dualvar = new Array(nvertex).fill(maxweight).concat(new Array(nvertex).fill(0));
+    let allowedge = new Array(nedge).fill(false);
+    let queue = [];
+
+    const slack = k => { const [i, j, wt] = edges[k]; return dualvar[i] + dualvar[j] - 2 * wt; };
+    function blossomLeaves(b, out = []) {
+      if (b < nvertex) out.push(b);
+      else for (const t of blossomchilds[b]) { if (t < nvertex) out.push(t); else blossomLeaves(t, out); }
+      return out;
+    }
+    function assignLabel(w, t, p) {
+      const b = inblossom[w];
+      label[w] = label[b] = t;
+      labelend[w] = labelend[b] = p;
+      bestedge[w] = bestedge[b] = -1;
+      if (t === 1) queue.push(...blossomLeaves(b));
+      else if (t === 2) {
+        const base = blossombase[b];
+        assignLabel(endpoint[mate[base]], 1, mate[base] ^ 1);
+      }
+    }
+    function scanBlossom(v, w) {
+      const path = [];
+      let base = -1;
+      while (v !== -1 || w !== -1) {
+        let b = inblossom[v];
+        if (label[b] & 4) { base = blossombase[b]; break; }
+        path.push(b);
+        label[b] = 5;
+        if (labelend[b] === -1) v = -1;
+        else {
+          v = endpoint[labelend[b]];
+          b = inblossom[v];
+          v = endpoint[labelend[b]];
+        }
+        if (w !== -1) { const t = v; v = w; w = t; }
+      }
+      for (const b of path) label[b] = 1;
+      return base;
+    }
+    function addBlossom(base, k) {
+      let [v, w] = edges[k];
+      const bb = inblossom[base];
+      let bv = inblossom[v], bw = inblossom[w];
+      const b = unusedblossoms.pop();
+      blossombase[b] = base;
+      blossomparent[b] = -1;
+      blossomparent[bb] = b;
+      let path = [], endps = [];
+      while (bv !== bb) {
+        blossomparent[bv] = b;
+        path.push(bv);
+        endps.push(labelend[bv]);
+        v = endpoint[labelend[bv]];
+        bv = inblossom[v];
+      }
+      path.push(bb);
+      path.reverse();
+      endps.reverse();
+      endps.push(2 * k);
+      while (bw !== bb) {
+        blossomparent[bw] = b;
+        path.push(bw);
+        endps.push(labelend[bw] ^ 1);
+        w = endpoint[labelend[bw]];
+        bw = inblossom[w];
+      }
+      blossomchilds[b] = path;
+      blossomendps[b] = endps;
+      label[b] = 1;
+      labelend[b] = labelend[bb];
+      dualvar[b] = 0;
+      for (const x of blossomLeaves(b)) {
+        if (label[inblossom[x]] === 2) queue.push(x);
+        inblossom[x] = b;
+      }
+      const bestedgeto = new Array(2 * nvertex).fill(-1);
+      for (const c of path) {
+        let nblists;
+        if (blossombestedges[c] === null) nblists = blossomLeaves(c).map(x => neighbend[x].map(p => p >> 1));
+        else nblists = [blossombestedges[c]];
+        for (const nblist of nblists) for (const kk of nblist) {
+          let [i, j] = edges[kk];
+          if (inblossom[j] === b) { const t = i; i = j; j = t; }
+          const bj = inblossom[j];
+          if (bj !== b && label[bj] === 1 && (bestedgeto[bj] === -1 || slack(kk) < slack(bestedgeto[bj])))
+            bestedgeto[bj] = kk;
+        }
+        blossombestedges[c] = null;
+        bestedge[c] = -1;
+      }
+      blossombestedges[b] = bestedgeto.filter(x => x !== -1);
+      bestedge[b] = -1;
+      for (const kk of blossombestedges[b])
+        if (bestedge[b] === -1 || slack(kk) < slack(bestedge[b])) bestedge[b] = kk;
+    }
+    function expandBlossom(b, endstage) {
+      for (const s of blossomchilds[b]) {
+        blossomparent[s] = -1;
+        if (s < nvertex) inblossom[s] = s;
+        else if (endstage && dualvar[s] === 0) expandBlossom(s, endstage);
+        else for (const v of blossomLeaves(s)) inblossom[v] = s;
+      }
+      if (!endstage && label[b] === 2) {
+        const ch = blossomchilds[b], ep = blossomendps[b];
+        const entrychild = inblossom[endpoint[labelend[b] ^ 1]];
+        let j = ch.indexOf(entrychild), jstep, endptrick;
+        if (j & 1) { j -= ch.length; jstep = 1; endptrick = 0; }
+        else { jstep = -1; endptrick = 1; }
+        let p = labelend[b];
+        while (j !== 0) {
+          label[endpoint[p ^ 1]] = 0;
+          label[endpoint[ep.at(j - endptrick) ^ endptrick ^ 1]] = 0;
+          assignLabel(endpoint[p ^ 1], 2, p);
+          allowedge[ep.at(j - endptrick) >> 1] = true;
+          j += jstep;
+          p = ep.at(j - endptrick) ^ endptrick;
+          allowedge[p >> 1] = true;
+          j += jstep;
+        }
+        let bv = ch.at(j);
+        label[endpoint[p ^ 1]] = label[bv] = 2;
+        labelend[endpoint[p ^ 1]] = labelend[bv] = p;
+        bestedge[bv] = -1;
+        j += jstep;
+        while (ch.at(j) !== entrychild) {
+          bv = ch.at(j);
+          if (label[bv] === 1) { j += jstep; continue; }
+          let v = -1;
+          for (const x of blossomLeaves(bv)) { v = x; if (label[x] !== 0) break; }
+          if (label[v] !== 0) {
+            label[v] = 0;
+            label[endpoint[mate[blossombase[bv]]]] = 0;
+            assignLabel(v, 2, labelend[v]);
+          }
+          j += jstep;
+        }
+      }
+      label[b] = labelend[b] = -1;
+      blossomchilds[b] = blossomendps[b] = null;
+      blossombase[b] = -1;
+      blossombestedges[b] = null;
+      bestedge[b] = -1;
+      unusedblossoms.push(b);
+    }
+    function augmentBlossom(b, v) {
+      let t = v;
+      while (blossomparent[t] !== b) t = blossomparent[t];
+      if (t >= nvertex) augmentBlossom(t, v);
+      const ch = blossomchilds[b], ep = blossomendps[b];
+      const i = ch.indexOf(t);
+      let j = i, jstep, endptrick;
+      if (i & 1) { j -= ch.length; jstep = 1; endptrick = 0; }
+      else { jstep = -1; endptrick = 1; }
+      while (j !== 0) {
+        j += jstep;
+        t = ch.at(j);
+        const p = ep.at(j - endptrick) ^ endptrick;
+        if (t >= nvertex) augmentBlossom(t, endpoint[p]);
+        j += jstep;
+        t = ch.at(j);
+        if (t >= nvertex) augmentBlossom(t, endpoint[p ^ 1]);
+        mate[endpoint[p]] = p ^ 1;
+        mate[endpoint[p ^ 1]] = p;
+      }
+      blossomchilds[b] = ch.slice(i).concat(ch.slice(0, i));
+      blossomendps[b] = ep.slice(i).concat(ep.slice(0, i));
+      blossombase[b] = blossombase[blossomchilds[b][0]];
+    }
+    function augmentMatching(k) {
+      const [v, w] = edges[k];
+      for (let [s, p] of [[v, 2 * k + 1], [w, 2 * k]]) {
+        for (;;) {
+          const bs = inblossom[s];
+          if (bs >= nvertex) augmentBlossom(bs, s);
+          mate[s] = p;
+          if (labelend[bs] === -1) break;
+          const t = endpoint[labelend[bs]];
+          const bt = inblossom[t];
+          s = endpoint[labelend[bt]];
+          const j = endpoint[labelend[bt] ^ 1];
+          if (bt >= nvertex) augmentBlossom(bt, j);
+          mate[j] = labelend[bt];
+          p = labelend[bt] ^ 1;
+        }
+      }
+    }
+
+    for (let t = 0; t < nvertex; t++) {
+      label.fill(0);
+      bestedge.fill(-1);
+      for (let b = nvertex; b < 2 * nvertex; b++) blossombestedges[b] = null;
+      allowedge.fill(false);
+      queue = [];
+      for (let v = 0; v < nvertex; v++)
+        if (mate[v] === -1 && label[inblossom[v]] === 0) assignLabel(v, 1, -1);
+      let augmented = false;
+      for (;;) {
+        while (queue.length && !augmented) {
+          const v = queue.pop();
+          for (const p of neighbend[v]) {
+            const k = p >> 1, w = endpoint[p];
+            if (inblossom[v] === inblossom[w]) continue;
+            let kslack;
+            if (!allowedge[k]) { kslack = slack(k); if (kslack <= 0) allowedge[k] = true; }
+            if (allowedge[k]) {
+              if (label[inblossom[w]] === 0) assignLabel(w, 2, p ^ 1);
+              else if (label[inblossom[w]] === 1) {
+                const base = scanBlossom(v, w);
+                if (base >= 0) addBlossom(base, k);
+                else { augmentMatching(k); augmented = true; break; }
+              } else if (label[w] === 0) { label[w] = 2; labelend[w] = p ^ 1; }
+            } else if (label[inblossom[w]] === 1) {
+              const b = inblossom[v];
+              if (bestedge[b] === -1 || kslack < slack(bestedge[b])) bestedge[b] = k;
+            } else if (label[w] === 0) {
+              if (bestedge[w] === -1 || kslack < slack(bestedge[w])) bestedge[w] = k;
+            }
+          }
+        }
+        if (augmented) break;
+        let deltatype = -1, delta = null, deltaedge = null, deltablossom = null;
+        if (!maxcardinality) { deltatype = 1; delta = Math.min(...dualvar.slice(0, nvertex)); }
+        for (let v = 0; v < nvertex; v++) {
+          if (label[inblossom[v]] === 0 && bestedge[v] !== -1) {
+            const d = slack(bestedge[v]);
+            if (deltatype === -1 || d < delta) { delta = d; deltatype = 2; deltaedge = bestedge[v]; }
+          }
+        }
+        for (let b = 0; b < 2 * nvertex; b++) {
+          if (blossomparent[b] === -1 && label[b] === 1 && bestedge[b] !== -1) {
+            const d = slack(bestedge[b]) / 2;
+            if (deltatype === -1 || d < delta) { delta = d; deltatype = 3; deltaedge = bestedge[b]; }
+          }
+        }
+        for (let b = nvertex; b < 2 * nvertex; b++) {
+          if (blossombase[b] >= 0 && blossomparent[b] === -1 && label[b] === 2 && (deltatype === -1 || dualvar[b] < delta)) {
+            delta = dualvar[b]; deltatype = 4; deltablossom = b;
+          }
+        }
+        if (deltatype === -1) { deltatype = 1; delta = Math.max(0, Math.min(...dualvar.slice(0, nvertex))); }
+        for (let v = 0; v < nvertex; v++) {
+          if (label[inblossom[v]] === 1) dualvar[v] -= delta;
+          else if (label[inblossom[v]] === 2) dualvar[v] += delta;
+        }
+        for (let b = nvertex; b < 2 * nvertex; b++) {
+          if (blossombase[b] >= 0 && blossomparent[b] === -1) {
+            if (label[b] === 1) dualvar[b] += delta;
+            else if (label[b] === 2) dualvar[b] -= delta;
+          }
+        }
+        if (deltatype === 1) break;
+        else if (deltatype === 2) {
+          allowedge[deltaedge] = true;
+          let [i, j] = edges[deltaedge];
+          if (label[inblossom[i]] === 0) i = j;
+          queue.push(i);
+        } else if (deltatype === 3) {
+          allowedge[deltaedge] = true;
+          queue.push(edges[deltaedge][0]);
+        } else if (deltatype === 4) expandBlossom(deltablossom, false);
+      }
+      if (!augmented) break;
+      for (let b = nvertex; b < 2 * nvertex; b++) {
+        if (blossomparent[b] === -1 && blossombase[b] >= 0 && label[b] === 1 && dualvar[b] === 0)
+          expandBlossom(b, true);
+      }
+    }
+    for (let v = 0; v < nvertex; v++) if (mate[v] >= 0) mate[v] = endpoint[mate[v]];
+    return mate;
+  }
+
+  /* ---------- Configurazione ---------- */
+  const SPAREGGI = {
+    buch: 'Buchholz',
+    buchc1: 'Buchholz Cut-1',
+    sb: 'Sonneborn-Berger',
+    diretto: 'Scontro diretto',
+    diffset: 'Differenza set',
+    diffpunti: 'Differenza punti (dei set)',
+    puntifatti: 'Punti fatti (dei set)',
+    setvinti: 'Set vinti',
+    vittorie: 'Vittorie',
+  };
+  const SIGLE = { buch: 'Bu', buchc1: 'Bu-1', sb: 'SB', diretto: 'SD', diffset: '±Set', diffpunti: '±Pt', puntifatti: 'PtF', setvinti: 'SetV', vittorie: 'V' };
+
+  function cfgDefault() {
+    return {
+      turni: 5, tavoli: 4, bestOf: 5,
+      pV: 1, pS: 0, pSet: 0, pBye: 1, pForfait: 0,
+      rankingOrdine: 'desc',
+      spareggi: ['buch', 'diretto', 'diffset', 'diffpunti'],
+      puntiSet: 11,
+    };
+  }
+
+  const haRanking = a => a.ranking !== null && a.ranking !== undefined && a.ranking !== '' && !isNaN(a.ranking);
+
+  /* Ordine di testa di serie: chi ha ranking FITeT prima, poi chi non ce l'ha (in ordine d'iscrizione). */
+  function seedOrder(T) {
+    const desc = T.cfg.rankingOrdine !== 'asc';
+    return T.atleti.map((a, idx) => ({ a, idx })).sort((x, y) => {
+      const hx = haRanking(x.a), hy = haRanking(y.a);
+      if (hx !== hy) return hx ? -1 : 1;
+      if (hx && +x.a.ranking !== +y.a.ranking) return desc ? y.a.ranking - x.a.ranking : x.a.ranking - y.a.ranking;
+      return x.idx - y.idx;
+    }).map(o => o.a.id);
+  }
+  function seedIndex(T) {
+    const m = {};
+    seedOrder(T).forEach((id, i) => { m[id] = i; });
+    return m;
+  }
+
+  /* Verifica un risultato: null se valido, altrimenti messaggio d'errore. */
+  function erroreRisultato(sa, sb, bestOf) {
+    const need = Math.ceil(bestOf / 2);
+    if (!Number.isInteger(sa) || !Number.isInteger(sb) || sa < 0 || sb < 0) return 'Set non validi';
+    if (Math.max(sa, sb) !== need) return `Chi vince deve arrivare a ${need} set`;
+    if (Math.min(sa, sb) >= need) return 'Un solo giocatore può vincere';
+    return null;
+  }
+
+  /* Punteggio di un singolo set (es. 11-8, 12-10): null se valido. */
+  function erroreSet(a, b, alPunto = 11) {
+    if (!Number.isInteger(a) || !Number.isInteger(b) || a < 0 || b < 0) return 'Punteggio non valido';
+    const w = Math.max(a, b), l = Math.min(a, b);
+    if (w < alPunto) return `Il set si vince a ${alPunto}`;
+    if (l >= alPunto - 1) { if (w - l !== 2) return `Ai vantaggi si vince con 2 punti di scarto (es. ${l + 2}-${l})`; }
+    else if (w !== alPunto) return `Sotto ${alPunto - 1} pari il set finisce a ${alPunto} (es. ${alPunto}-${l})`;
+    return null;
+  }
+  /* Analizza i parziali [[a,b],...]: restituisce {sa, sb, finita, errore, set}. */
+  function analizzaParziali(parz, bestOf, alPunto = 11) {
+    const need = Math.ceil(bestOf / 2);
+    let sa = 0, sb = 0;
+    const set = (parz || []).filter(p => p && p[0] !== '' && p[0] !== null && p[1] !== '' && p[1] !== null && p[0] !== undefined && p[1] !== undefined);
+    for (let i = 0; i < set.length; i++) {
+      if (sa === need || sb === need) return { errore: `Set ${i + 1} di troppo: la partita era già finita` };
+      const [a, b] = set[i].map(Number);
+      const er = erroreSet(a, b, alPunto);
+      if (er) return { errore: `Set ${i + 1}: ${er}` };
+      if (a > b) sa++; else sb++;
+    }
+    return { sa, sb, finita: sa === need || sb === need, set: set.map(p => p.map(Number)) };
+  }
+
+  /* Esito di una partita: null se manca il risultato. */
+  function esito(m, cfg) {
+    const r = m.ris;
+    if (!r) return null;
+    const need = Math.ceil(cfg.bestOf / 2);
+    if (r.tipo === 'wo_a' || r.tipo === 'wo_b') {
+      const vinceA = r.tipo === 'wo_b';
+      return {
+        vincitore: vinceA ? 'a' : 'b', wo: true,
+        setA: vinceA ? need : 0, setB: vinceA ? 0 : need,
+        pfA: vinceA ? need * (cfg.puntiSet || 11) : 0, pfB: vinceA ? 0 : need * (cfg.puntiSet || 11),
+        ptsA: vinceA ? cfg.pV + cfg.pSet * need : cfg.pForfait,
+        ptsB: vinceA ? cfg.pForfait : cfg.pV + cfg.pSet * need,
+      };
+    }
+    if (r.tipo === 'wo_2') return { vincitore: null, wo: true, setA: 0, setB: 0, pfA: 0, pfB: 0, ptsA: cfg.pForfait, ptsB: cfg.pForfait };
+    const vinceA = r.sa > r.sb;
+    const p = r.parziali && r.parziali.length ? r.parziali : null;
+    return {
+      vincitore: vinceA ? 'a' : 'b', wo: false, setA: r.sa, setB: r.sb,
+      pfA: p ? p.reduce((t, s) => t + s[0], 0) : null, pfB: p ? p.reduce((t, s) => t + s[1], 0) : null,
+      parziali: p,
+      ptsA: (vinceA ? cfg.pV : cfg.pS) + cfg.pSet * r.sa,
+      ptsB: (vinceA ? cfg.pS : cfg.pV) + cfg.pSet * r.sb,
+    };
+  }
+
+  /* Statistiche di ogni atleta sui primi `finoA` turni. */
+  function calcola(T, finoA) {
+    const cfg = T.cfg, n = finoA ?? T.turni.length;
+    const st = {};
+    for (const a of T.atleti) st[a.id] = {
+      id: a.id, punti: 0, giocate: 0, vittorie: 0, sconfitte: 0, setV: 0, setP: 0, pf: 0, ps: 0, senzaParziali: 0,
+      avv: [], battuti: [], incontrati: new Set(), bye: 0, floatGiu: new Set(), floatSu: new Set(), storia: [],
+    };
+    for (let r = 0; r < n; r++) {
+      const t = T.turni[r];
+      const pre = {};
+      for (const id in st) pre[id] = st[id].punti;
+      for (const m of t.abbinamenti) {
+        const A = st[m.a], B = st[m.b];
+        if (!A || !B) continue;
+        if (pre[m.a] > pre[m.b]) { A.floatGiu.add(r); B.floatSu.add(r); }
+        if (pre[m.b] > pre[m.a]) { B.floatGiu.add(r); A.floatSu.add(r); }
+        const e = esito(m, cfg);
+        if (!e) {
+          A.storia.push({ turno: r + 1, avv: m.b, tipo: 'attesa' });
+          B.storia.push({ turno: r + 1, avv: m.a, tipo: 'attesa' });
+          continue;
+        }
+        A.punti += e.ptsA; B.punti += e.ptsB;
+        A.setV += e.setA; A.setP += e.setB; B.setV += e.setB; B.setP += e.setA;
+        if (e.pfA === null) { A.senzaParziali++; B.senzaParziali++; }
+        else { A.pf += e.pfA; A.ps += e.pfB; B.pf += e.pfB; B.ps += e.pfA; }
+        if (!e.wo) {
+          A.giocate++; B.giocate++;
+          A.avv.push(m.b); B.avv.push(m.a);
+          A.incontrati.add(m.b); B.incontrati.add(m.a);
+        }
+        if (e.vincitore === 'a') { A.vittorie++; B.sconfitte++; if (!e.wo) A.battuti.push(m.b); }
+        if (e.vincitore === 'b') { B.vittorie++; A.sconfitte++; if (!e.wo) B.battuti.push(m.a); }
+        const tipo = v => e.vincitore === null ? 'wo2' : (e.vincitore === v ? 'V' : 'P');
+        const pz = rev => e.parziali ? e.parziali.map(s => rev ? `${s[1]}-${s[0]}` : `${s[0]}-${s[1]}`).join(', ') : '';
+        A.storia.push({ turno: r + 1, avv: m.b, tipo: tipo('a'), set: `${e.setA}-${e.setB}`, wo: e.wo, parziali: pz(false) });
+        B.storia.push({ turno: r + 1, avv: m.a, tipo: tipo('b'), set: `${e.setB}-${e.setA}`, wo: e.wo, parziali: pz(true) });
+      }
+      if (t.bye && st[t.bye]) {
+        st[t.bye].punti += cfg.pBye;
+        st[t.bye].bye++;
+        st[t.bye].storia.push({ turno: r + 1, tipo: 'bye' });
+      }
+      for (const id of t.assenti || []) if (st[id]) st[id].storia.push({ turno: r + 1, tipo: 'assente' });
+    }
+    return st;
+  }
+
+  /* ---------- Classifica con spareggi ---------- */
+  function valoreSpareggio(c, id, gruppo, st) {
+    const s = st[id];
+    switch (c) {
+      case 'buch': return s.avv.reduce((t, o) => t + st[o].punti, 0);
+      case 'buchc1': {
+        if (!s.avv.length) return 0;
+        const v = s.avv.map(o => st[o].punti);
+        return v.reduce((a, b) => a + b, 0) - Math.min(...v);
+      }
+      case 'sb': return s.battuti.reduce((t, o) => t + st[o].punti, 0);
+      case 'diretto': {
+        const g = new Set(gruppo);
+        return s.battuti.filter(o => g.has(o)).length;
+      }
+      case 'diffset': return s.setV - s.setP;
+      case 'diffpunti': return s.pf - s.ps;
+      case 'puntifatti': return s.pf;
+      case 'setvinti': return s.setV;
+      case 'vittorie': return s.vittorie;
+    }
+    return 0;
+  }
+  const arr = x => Math.round(x * 1e6) / 1e6;
+  function dividi(ids, f) {
+    const v = new Map(ids.map(id => [id, arr(f(id))]));
+    const ord = [...ids].sort((a, b) => v.get(b) - v.get(a));
+    const gruppi = [];
+    for (const id of ord) {
+      const last = gruppi[gruppi.length - 1];
+      if (last && v.get(last[0]) === v.get(id)) last.push(id); else gruppi.push([id]);
+    }
+    return gruppi;
+  }
+
+  function classifica(T, finoA) {
+    const st = calcola(T, finoA);
+    const seed = seedIndex(T);
+    const crit = (T.cfg.spareggi || []).filter(c => SPAREGGI[c]);
+    const rec = (g, k) => {
+      if (g.length <= 1 || k >= crit.length) return [...g].sort((a, b) => seed[a] - seed[b]);
+      return dividi(g, id => valoreSpareggio(crit[k], id, g, st)).flatMap(sub => rec(sub, k + 1));
+    };
+    const ids = T.atleti.map(a => a.id);
+    const ordine = dividi(ids, id => st[id].punti).flatMap(g => {
+      // calcola i valori di spareggio rispetto al gruppo a pari punti (serve allo scontro diretto)
+      for (const id of g) st[id].spareggi = crit.map(c => valoreSpareggio(c, id, g, st));
+      return rec(g, 0);
+    });
+    return ordine.map((id, i) => ({ pos: i + 1, ...st[id], seed: seed[id] + 1 }));
+  }
+
+  /* ---------- Accoppiamenti svizzeri ----------
+     Gli accoppiamenti sono calcolati come matching perfetto di costo minimo
+     (come fanno i motori omologati FIDE, es. bbpPairings per il sistema olandese):
+       1. vincolo assoluto: nessuno scontro ripetuto, al massimo un bye per atleta;
+       2. minima differenza di punteggio tra avversari (meno "fluttuanti" possibili);
+       3. evitare che lo stesso atleta fluttui nella stessa direzione due turni di fila;
+       4. dentro ogni gruppo di punteggio: metà alta contro metà bassa (1ª vs N/2+1, ...)
+          come nel sistema olandese; il fluttuante è l'ultimo del gruppo e incontra il primo del gruppo sotto;
+       5. il bye va all'atleta con meno punti e ranking più basso che non l'ha ancora avuto. */
+  function accoppia(T, opz = {}) {
+    const cfg = T.cfg;
+    const r = T.turni.length;
+    const st = calcola(T);
+    const seed = seedIndex(T);
+    const assenti = new Set(opz.assenti || []);
+    const ids = T.atleti.filter(a => a.stato !== 'ritirato' && !assenti.has(a.id)).map(a => a.id);
+    if (ids.length < 2) return { errore: 'Servono almeno 2 atleti presenti per accoppiare un turno.' };
+    ids.sort((x, y) => st[y].punti - st[x].punti || seed[x] - seed[y]);
+    const N = ids.length;
+    const pos = {}, gSize = {}, gIdx = {};
+    const gruppi = [];
+    for (const id of ids) {
+      const last = gruppi[gruppi.length - 1];
+      if (last && arr(st[last[0]].punti) === arr(st[id].punti)) last.push(id); else gruppi.push([id]);
+    }
+    gruppi.forEach((g, gi) => g.forEach((id, i) => { pos[id] = i; gSize[id] = g.length; gIdx[id] = gi; }));
+    const overall = {};
+    ids.forEach((id, i) => { overall[id] = i; });
+    const unit = (cfg.pV - cfg.pS) > 0 ? (cfg.pV - cfg.pS) : 1;
+    const minS = st[ids[N - 1]].punti;
+    const prev = r - 1;
+
+    const C_SCORE = 1e6, C_FLOAT = 1e4, C_REMATCH = 1e13;
+    const costoCoppia = (x, y) => {
+      let hi = x, lo = y;
+      if (st[y].punti > st[x].punti || (st[y].punti === st[x].punti && pos[y] < pos[x])) { hi = y; lo = x; }
+      const d = Math.min(10, (st[hi].punti - st[lo].punti) / unit);
+      let c = Math.round(d * d * 100) * C_SCORE;
+      if (gIdx[hi] === gIdx[lo]) {
+        const h = Math.floor(gSize[hi] / 2);
+        c += Math.abs(pos[lo] - pos[hi] - h);
+      } else {
+        if (st[hi].floatGiu.has(prev)) c += C_FLOAT;
+        if (st[lo].floatSu.has(prev)) c += C_FLOAT;
+        c += 2 * ((gSize[hi] - 1 - pos[hi]) + pos[lo]);
+      }
+      return c;
+    };
+    const costoBye = x => {
+      const d = Math.min(10, (st[x].punti - minS) / unit + 1);
+      return Math.round(d * d * 100) * C_SCORE + (N - 1 - overall[x]);
+    };
+
+    const tenta = (consentiRipetizioni, consentiDoppioBye) => {
+      const edges = [], costs = [];
+      const dispari = N % 2 === 1;
+      for (let i = 0; i < N; i++) for (let j = i + 1; j < N; j++) {
+        const x = ids[i], y = ids[j];
+        let c = costoCoppia(x, y);
+        if (st[x].incontrati.has(y)) { if (!consentiRipetizioni) continue; c += C_REMATCH; }
+        edges.push([i, j]); costs.push(c);
+      }
+      if (dispari) for (let i = 0; i < N; i++) {
+        const x = ids[i];
+        let c = costoBye(x);
+        if (st[x].bye > 0) { if (!consentiDoppioBye) continue; c += C_REMATCH * (st[x].bye); }
+        edges.push([i, N]); costs.push(c);
+      }
+      if (!edges.length) return null;
+      const maxC = Math.max(...costs);
+      const w = edges.map((e, k) => [e[0], e[1], maxC + 1 - costs[k]]);
+      const mate = maxWeightMatching(w, true);
+      const tot = dispari ? N + 1 : N;
+      for (let i = 0; i < tot; i++) if (mate[i] === undefined || mate[i] < 0) return null;
+      const coppie = [];
+      let bye = null;
+      for (let i = 0; i < N; i++) {
+        const j = mate[i];
+        if (j === N) bye = ids[i];
+        else if (i < j) coppie.push([ids[i], ids[j]]);
+      }
+      return { coppie, bye };
+    };
+
+    let ris = tenta(false, false), avvisi = [];
+    if (!ris) {
+      ris = tenta(false, true);
+      if (ris) avvisi.push('Un atleta riceve il secondo bye: non c\'era altro modo di evitare scontri ripetuti.');
+    }
+    if (!ris) {
+      if (!opz.consentiRipetizioni) return {
+        errore: 'Non esiste un accoppiamento senza scontri ripetuti per questo turno.',
+        servonoRipetizioni: true,
+      };
+      ris = tenta(true, false) || tenta(true, true);
+      if (!ris) return { errore: 'Accoppiamento impossibile.' };
+      avvisi.push('Alcuni atleti si incontrano di nuovo: non esisteva un accoppiamento senza ripetizioni.');
+    }
+
+    // ordina i tavoli: prima gli incontri con punteggio più alto
+    const coppie = ris.coppie.map(([x, y]) => {
+      // il giocatore "a" è quello con più punti (o testa di serie migliore)
+      if (st[y].punti > st[x].punti || (st[y].punti === st[x].punti && seed[y] < seed[x])) [x, y] = [y, x];
+      return { a: x, b: y, pa: st[x].punti, pb: st[y].punti, rip: st[x].incontrati.has(y) };
+    }).sort((m, n) => (n.pa - m.pa) || (n.pb - m.pb) || (Math.min(seed[m.a], seed[m.b]) - Math.min(seed[n.a], seed[n.b])));
+    const tav = Math.max(1, cfg.tavoli | 0);
+    const abbinamenti = coppie.map((c, k) => ({
+      id: `r${r + 1}m${k + 1}`, a: c.a, b: c.b, tavolo: (k % tav) + 1, batteria: Math.floor(k / tav) + 1,
+      puntiPrima: [c.pa, c.pb], ris: null, ...(c.rip ? { ripetuto: true } : {}),
+    }));
+    return { turno: { n: r + 1, abbinamenti, bye: ris.bye, assenti: [...assenti] }, avvisi };
+  }
+
+  function turnoCompleto(t) { return t.abbinamenti.every(m => m.ris); }
+
+  return { maxWeightMatching, erroreSet, analizzaParziali, SPAREGGI, SIGLE, cfgDefault, seedOrder, seedIndex, erroreRisultato, esito, calcola, classifica, accoppia, turnoCompleto, haRanking };
+})();
+if (typeof module !== 'undefined') module.exports = Engine;
+
+const FITET = {"data": "29/11/2026", "zona": "Sicilia", "socs": ["T.T. Top Spin Messina A.S. Dilettantistica", "A.S. Dilettantistica Tennistavolo AUSONIA ENNA", "A.S. Dilettantistica Tennistavolo Citta' di Siracusa", "Associazione Polisportiva Dilettantistica Eos Enna", "A.S.Dilettantistica CENTRO POL.UISP GERMAINE LECOCQ", "A.S.Dilettantistica Tennistavolo VI.GA.RO. Siracusa", "A.S. Dilettantistica Tennistavolo Virtus Enna", "A. S. Dilettantistica Pongistica Messina", "A.S.DILETTANTISTICA TENNISTAVOLO MAZZOLA", "A.S. Dilettantistica Sportenjoy", "A.S.DILETTANTISTICA T.T. OLIMPICUS", "A.S.Dilettantistica IL CIRCOLO ETNEO", "A.S.D. TENNISTAVOLO TRAPANI", "Associazione Sportiva Dilettantistica ASTRA", "A.S. DILETTANTISTICA T.T. PIEDIMONTE ETNEO", "A.S.Dilettantistica T.T. Himera G. Randazzo", "A.S.Dilettantistica TENNIS TAVOLO G. BONCORAGLIO RAGUSA", "A.S.D. TT KIND CATANIA", "A.S.D. TENNIS TAVOLO BARCELLONA P.G.", "A.S.DILETTANTISTICA - T.T. VITTORIA", "Pol. Dilettantistica Libertas L. Sturzo Caltagirone", "A.S. Dilettantistica T.T. MEDITERRANEO", "A.S. DILETTANTISTICA T.T. ALBATROS - CT", "A.S.Dilettantistica Tennis Tavolo Caltanissetta", "A.S.DILETTANTISTICA TENNISTAVOLO GELA", "Centro Integrativo Sportivo Dilettantistico L'Incontro", "A.S. Dilettantistica Tennistavolo Modica", "Associazione Sportiva Dilettantistica Sport Club Etna", "Associazione Sportiva Dilettantistica Radiosa", "ASSOCIAZIONE SPORTIVA DILETTANTISTICA SCICLI SPORT", "A.S.Dilettantistica TT CEFALU", "A.S. Dilettantistica Tennistavolo Calascibetta", "A S Dilettantistica TENNISTAVOLO RIBERA", "A.S.FIAMMA MICO RIPOSTO DILETTANTISTICA", "A.C.S. Dilettantistica Tennistavolo Blue Stars Acireale", "A.S. Dilettantistica Albaragnos", "CUS CATANIA associazione sportiva dilettantistica", "POL. VILLAFRATI ASSOCIAZIONE DILETTANTISTICA", "A.S.Dilettantistica Gagliano", "A.S.DILETTANTISTICA- T.T. ROBUR", "Associazione Sportiva Dilettantistica Tennistavolo Canicattini", "A. S. Dilettantistica Culturale Ricreativa Club Pantera Rosa Onlus", "Associazione.Sportiva.Dilettantistica.Kerkent", "Societa' Polisportiva Dilettantistica  PIETRAPERZIA 88", "A.S.D.  POLISPORTIVA AZZURRA T.T.", "Polisportiva Bonagia Palermo A.S.Dilettantistica", "A.S.Dilettantistica New BODY", "A.S. Dilettantistica  Belpasso Tennistavolo", "A.P.S. Dilettantistica Sirio", "ASD PARALIMPICA MIMI' RODOLICO MAZARA", "PGS SANTA MARIA DELLA SALETTE ASD - APS", "ASD PRO SPORT RAVANUSA", "ACOP PADEL ASD", "CIRCOLO ARCONIDE ANSPI ASD APS ETS", "A.S.D. PONGISTICA CATANIA-MADONNA DELLA SALUTE", "A.S.D. GRUPPO SPORTIVO FOLGORE ENNA", "A.S.D. REAL FIUMEFREDDO C5", "A.S. Dilettantistica Filippide Siracusa"], "righe": "M9|748580|FASO DANILO|23/09/2010|U17|1|14267.00|0\nM20|718434|VALLINO COSTASSA FEDERICO|02/05/2005|U21|2|12868.10|1\nM34|719546|CAPPUCCIO COSTANTINO|26/10/2004|S|2|11807.28|1\nM48|825439|TURRINI RAFAEL VINICIUS|04/05/2001|S|2|11300.88|2\nM53|723019|SPAGNOLO DANIELE ANTONIO|15/06/2006|U21|2|11129.59|1\nM54|728104|IZZO GIACOMO|05/02/2007|U21|2|11103.82|0\nM118|741889|DIPIETRO RICCARDO|03/01/2010|U17|2|10058.69|3\nM146|698916|BRESSAN LUCA|21/02/1998|S|2|9725.51|4\nM208|706317|SOFIA SIMONE|14/03/2003|S|3|9147.91|1\nM225|605615|GANCI SALVATORE|27/04/1990|S|3|9015.03|5\nM239|599343|SABATINO DARIO|15/11/1988|S|3|8883.80|6\nM281|767150|BELLISSIMO FEDERICO|25/08/2011|U17|3|8595.85|4\nM282|737782|CATANIA NICOLO'|19/05/2008|U19|3|8590.77|2\nM286|591923|ARCIGLI MARCELLO|30/03/1972|2|3|8563.68|7\nM306|810237|MARAGIOGLIO FRANCESCO|20/10/1982|1|3|8482.03|4\nM308|592064|CAPRI' GIOVANNI|02/10/1980|1|3|8477.37|4\nM318|601973|MAZZOLA PATRIZIO|25/10/1968|2|3|8442.44|8\nM328|793969|ALIN SAAVEDRA TOMAS MAXIMILIANO|12/03/2006|U21|3|8384.34|1\nM345|597353|BONO GIUSEPPE|27/03/1960|4|3|8326.04|9\nM370|613413|SIDOTI MASSIMILIANO|03/04/1972|2|3|8208.66|7\nM375|605827|ALECCI RAIMONDO|03/09/1982|1|4|8193.51|10\nM379|592087|MOLLICA FRANCESCO|22/03/1986|1|3|8184.75|5\nM407|604783|AMENTA FABIO|26/03/1978|1|3|8079.94|5\nM413|592086|LO PRESTI RICCARDO|17/11/1984|1|3|8071.86|3\nM453|824240|BONATO TAZARTES FRANCESCO ISO|10/11/2007|U21|3|7952.27|11\nM455|744115|GUTTUSO ALESSANDRO|08/11/2003|S|3|7948.58|12\nM461|760895|GIACONE SIMONE|02/06/2007|U21|3|7933.85|1\nM473|599294|MOLTISANTI BENEDETTO|29/09/1969|2|3|7909.72|2\nM482|606401|BASILE ALESSANDRO|10/04/1995|S|4|7881.41|13\nM493|610869|CILLAROTO SALVATORE|23/02/1978|1|4|7850.12|9\nM515|748531|INTERLANDI GIANMARCO|22/09/2010|U17|4|7774.92|2\nM518|640251|GIUDICE ANDREA|08/11/1988|S|3|7762.25|11\nM535|742442|LENA DAVIDE|13/09/2002|S|4|7722.53|14\nM537|774077|LEOTTA SIMONE|12/10/2006|U21|4|7714.58|14\nM542|592079|BARBERI STEVEN|24/06/1983|1|4|7705.72|5\nM544|700381|BONO MICHELE|07/10/1997|S|4|7704.76|9\nM552|589152|KALEM MOHAMED AMINE|27/01/1982|1|4|7665.97|10\nM564|724751|VIOLANTE PIETRO|02/12/2005|U21|4|7625.39|15\nM584|595468|ALESSI VINCENZO|11/06/1974|2|4|7576.29|5\nM622|758055|ALTESI GIOVANNI|20/01/2004|S|4|7479.93|12\nM643|605963|SAVOCA MARIO|04/04/1981|1|4|7418.13|6\nM649|737030|CHIOFALO DAVIDE|31/08/2005|U21|4|7400.70|6\nM652|594534|GUARDIANO GIOVANNI|15/07/1962|4|4|7390.70|16\nM654|601668|LARINI CARLO|27/07/1970|2|4|7387.18|7\nM657|601666|GIRONE LORENZO|01/02/1966|3|4|7380.09|7\nM658|604797|PETROLITO GIANLUCA|19/03/1983|1|4|7374.35|5\nM661|698436|ALONGI FRANCESO PAOLO|30/07/1979|1|4|7365.16|3\nM663|599336|CAPRI' STEFANO|08/02/1988|S|4|7358.72|7\nM675|612399|GENTILE FRANCESCO|29/08/1985|1|4|7317.08|17\nM676|709898|BRIUGLIA PIERO|24/08/1975|2|4|7302.72|13\nM684|599331|GIARDINA MICHELE|07/03/1954|5|4|7279.11|18\nM685|612207|TITONE PASQUALE|23/09/1960|4|4|7276.23|4\nM687|715657|LO VERSO LORENZO|27/09/2001|S|4|7274.19|8\nM704|707928|CURCIO EDOARDO FILIPPO|29/05/2002|S|4|7216.37|11\nM731|610474|IURATO ALBERTO|22/01/1973|2|4|7165.16|19\nM747|606326|AMATO GIUSEPPE|07/02/1974|2|4|7132.23|10\nM763|764303|ALONGI ANDREA UMBERTO|26/11/2013|U15|4|7083.71|3\nM788|723020|SPAGNOLO GIUSEPPE MARIA|17/12/2001|S|4|7030.81|1\nM792|709008|VOLPE GIORGIO|03/08/1995|S|4|7023.35|8\nM825|591919|PUGLISI GIANLUCA|15/10/1992|S|4|6933.93|11\nM845|725667|SCAVINO FRANCESCO|21/12/2006|U21|4|6900.07|13\nM849|711571|TRIFIRO' MARIANO GOFFREDO|08/11/2002|S|4|6888.41|13\nM851|592068|GAMUZZA GIUSEPPE|04/01/1969|2|4|6886.07|5\nM862|602020|BUCCHERI FABIO|15/06/1971|2|4|6863.06|20\nM868|717712|CASA' CLAUDIO|05/07/2003|S|4|6847.57|15\nM890|704797|GRIMALDI ALESSIO GAETANO|10/09/1980|1|4|6809.59|17\nM892|758100|ALTESI LEONARDO|29/11/1976|2|4|6807.68|21\nM905|710763|D'AMICO DANIELE|11/06/2001|S|4|6793.64|22\nM921|597195|LA TORRE ROBERTO|31/08/1976|2|4|6766.21|0\nM929|713500|SEVERINO ANGELO DIEGO|12/09/1981|1|4|6753.06|23\nM941|795599|RAFFO GIOVANNI|17/08/2000|S|4|6738.10|24\nM953|601986|LA TORRE ANTONINO|30/09/1959|4|4|6721.98|9\nM966|764692|DI PIETRO ENRICO|20/08/2011|U17|4|6707.47|0\nM970|698255|RUSSO GABRIELE|24/06/1998|S|4|6701.49|22\nM976|599353|D'AMICO CLAUDIO|26/08/1968|2|4|6696.34|13\nM992|601168|CAVALLARO MASSIMO|30/09/1973|2|4|6664.46|14\nM1003|612209|AMATO ALESSANDRO|17/09/1996|S|4|6635.74|4\nM1025|736405|GUTTUSO SALVATORE|25/07/1997|S|4|6584.69|12\nM1034|705782|PILLERA ANDREA|27/02/2001|S|4|6578.18|7\nM1048|593249|RAGUSA DIEGO|15/10/1981|1|4|6562.35|25\nM1061|736487|DI ROSA GIOVANNI|25/07/1974|2|4|6546.19|26\nM1071|701338|MANCINI MANUEL|25/12/1996|S|4|6532.55|9\nM1073|612670|POLIZZI VINCENZO|05/04/1957|5|4|6531.83|17\nM1100|601664|D'AMICO LUCA|04/04/1971|2|4|6491.87|7\nM1109|765296|GIORDANO VALERIO|14/12/2009|U19|4|6478.65|7\nM1110|762211|GRILLO CHRISTIAN|13/05/1997|S|4|6477.50|10\nM1124|605839|SANFILIPPO ALESSANDRO|01/06/1974|2|4|6459.68|10\nM1133|718652|VALENTI GIANROSARIO|28/12/1971|2|4|6450.57|25\nM1151|758049|CASTIGLIONE AGOSTINO|04/09/1973|2|4|6418.72|12\nM1182|599251|D'ANTONIO FABRIZIO|08/06/1965|3|4|6382.07|7\nM1195|750093|MANGIONE NICOLA|05/11/2005|U21|4|6366.83|3\nM1208|612275|SALERNO FABRIZIO|11/08/1990|S|4|6349.82|4\nM1210|591903|PULVIRENTI FRANCESCO|08/06/1958|4|4|6348.63|27\nM1224|728448|CACIOLI MARCO|04/02/1998|S|4|6335.27|28\nM1272|702770|CUSUMANO DANIELE|24/07/1996|S|4|6266.93|20\nM1293|744232|FIGURA MATTEO|16/11/2008|U19|4|6244.86|2\nM1297|613181|SICALI SANDRO|01/04/1992|S|4|6235.71|11\nM1299|716344|RECCA SAVERIO ANDREA|16/12/1987|1|4|6234.12|26\nM1313|601974|SOFIA MAURIZIO|22/09/1971|2|4|6227.34|9\nM1320|606751|FALLICA VINCENZO|03/08/1965|3|4|6219.14|11\nM1329|760679|CURATOLO MATTIA|15/12/2008|U19|4|6208.94|9\nM1336|799958|LEOTTA ENRICO|24/02/2012|U15|4|6203.22|14\nM1340|587322|MAMMANA GIUSEPPE|10/04/1963|3|4|6197.53|20\nM1345|590500|VIGIANO ANDREA|29/09/1974|2|4|6193.55|3\nM1360|612692|PELLIGRA FRANCESCO|04/03/1961|4|4|6185.31|5\nM1369|742447|MIANO ANDREA|18/03/2005|U21|4|6172.19|0\nM1388|743031|CAFISO VINCENZO|29/05/2004|S|4|6153.62|17\nM1395|623776|D'IZZIA GIOVANNI|11/09/1964|3|4|6143.74|19\nM1413|597370|FUNDARO' ROBERTO|23/09/1966|3|4|6125.67|9\nM1434|699763|GIUFFRIDA ANTONINO|15/10/1997|S|4|6105.09|22\nM1511|727814|BUSALACCHI GUGLIELMO|20/08/1974|2|4|5999.29|9\nM1522|594572|ROSSINI DANILO|02/11/1981|1|4|5989.13|29\nM1529|772138|CIRIVELLO MARCO|10/05/2012|U15|5|5983.33|15\nM1539|603668|CATALDO GIOVANNI|20/03/1967|3|4|5976.92|8\nM1546|601665|GIANNETTO FRANCESCO|01/08/1966|3|4|5969.35|0\nM1557|612217|CIOFFI DARIO|13/05/1968|2|4|5959.87|21\nM1562|592742|CAMPIONE CARMELO|15/10/1968|2|4|5954.30|25\nM1570|698463|CEFALU' CALOGERO|29/07/1967|3|4|5945.04|30\nM1571|610278|BUSCEMI BIAGIO|20/09/1963|3|4|5944.86|31\nM1637|612201|TUE' ENRICO|10/04/1986|1|4|5874.61|26\nM1668|596978|FINOCCHIARO PAOLO|12/05/1958|4|4|5838.55|17\nM1700|732624|MOSCHITTA DAVIDE|22/11/1981|1|4|5809.49|11\nM1718|698447|GIRLANDO SALVATORE|12/11/1962|4|4|5792.38|30\nM1721|606409|GIUNTA BIAGIO|08/11/1970|2|5|5789.17|13\nM1724|600398|DUCA GIOVANNI|11/11/1980|1|4|5785.88|13\nM1734|750635|TUTTOLOMONDO MICHELE|06/08/1969|2|4|5781.67|9\nM1759|729139|COVATO ANTONIO|21/10/1983|1|4|5765.07|26\nM1761|594194|NICOTRA ADRIANO|09/01/1968|2|4|5764.10|27\nM1763|778049|BARRACO GIUSEPPE EMANUELE|30/06/1967|3|4|5762.00|21\nM1766|698231|RAMPELLO CLAUDIO|30/09/1999|S|4|5758.41|0\nM1788|770769|TUTTOLOMONDO MARCO|20/12/1994|S|4|5737.94|17\nM1791|601640|BAIALARDO FRANCESCO|22/07/1962|4|4|5735.56|18\nM1818|701469|GIANNINO' CARLO MARIA|11/03/1966|3|4|5714.85|17\nM1822|597354|CARICATO RENATO|26/04/1964|3|4|5713.16|9\nM1839|772106|MARTORANA SALVATORE|19/08/2009|U19|4|5700.58|15\nM1840|698924|ACCIARO PIERANGELO|31/10/1991|S|4|5700.49|31\nM1847|587332|GARRETTO ROBERTO|21/12/1946|7|4|5694.87|20\nM1849|607092|PIZZO PIETRO|20/12/1972|2|4|5692.90|32\nM1850|718381|RAPISARDA GABRIELE|20/11/2000|S|5|5692.75|33\nM1879|604676|ESPOSITO EMANUELE|08/12/1978|1|5|5667.49|34\nM1880|592076|ROMANO DANIELE|06/10/1981|1|4|5667.04|5\nM1888|707270|CAGEGGI GIOVANNI|05/06/1986|1|5|5660.57|35\nM1889|605956|DIPIETRO MASSIMO|14/11/1969|2|4|5660.40|3\nM1890|682544|RIZZO CARMELO|30/06/1968|2|4|5660.00|17\nM1893|750643|CARTILLONE ALFIO DARIO|14/12/1973|2|4|5657.89|11\nM1902|718716|LA NEVE UMBERTO|03/10/1955|5|4|5653.21|8\nM1928|710826|GIANNINO ANDREA|05/05/2004|S|4|5634.32|0\nM1946|725605|D'AMICO GABRIELE|24/03/1965|3|4|5617.13|30\nM1955|605832|FERRERI FABRIZIO|23/04/1979|1|4|5609.62|36\nM1981|612216|CICALA FRANCESCO|11/12/1973|2|4|5584.20|12\nM2017|741967|GRISALVA ANDREA|25/01/1993|S|5|5555.41|11\nM2026|610280|SAVOCA MAURIZIO SALVATORE|21/04/1962|4|5|5548.84|31\nM2030|640841|ZUCCARO GAETANO|02/06/1966|3|4|5547.57|37\nM2050|597983|TIRRITO GIUSEPPE ANTONIO FRANCESCO|15/06/1968|2|5|5530.47|31\nM2052|601953|VOLPE LANDO|17/01/1959|4|4|5529.80|8\nM2057|597970|NAPOLI LUIGI|08/12/1963|3|5|5524.55|38\nM2061|612202|AMATO VINCENZO CLAUDIO|18/03/1964|3|4|5519.90|4\nM2081|706208|NICOLINI VALERIO|05/09/1974|2|4|5501.10|9\nM2099|733596|DI MARTINO GIUSEPPE|02/10/1983|1|4|5486.95|26\nM2101|711234|MARINO GAETANO|23/10/1961|4|4|5483.91|0\nM2102|731981|MUSCO' GIANLUCA|08/11/1973|2|4|5483.71|8\nM2105|670537|GIRASOLE SALVATORE|25/02/1970|2|5|5482.37|39\nM2108|606412|SFAMENI GIAMPIERO|03/07/1970|2|5|5478.91|13\nM2124|593411|PIANGIAMORE GAETANO|08/10/1963|3|5|5466.38|38\nM2134|610294|PAGLIA WALTER|25/11/1967|3|5|5460.93|31\nM2140|592889|PUGLISI MARCELLO|27/04/1971|2|4|5456.68|15\nM2146|612222|TOUTAOUI STAOUTI|20/03/1967|3|4|5451.81|4\nM2151|592072|MUNGIOVI' RICCARDO|21/02/1982|1|4|5448.45|20\nM2156|599328|SABATINO DOMENICO|14/07/1959|4|5|5445.17|0\nM2183|724517|RIONE FILI LORENZO|17/12/1996|S|5|5426.03|28\nM2189|606772|GIUFFRIDA CARMELO|25/01/1976|2|4|5418.12|25\nM2204|766536|ALTESI GIORGIO|02/05/2012|U15|5|5409.48|21\nM2212|765478|CALABRESE ADRIANO|10/12/2012|U15|5|5402.43|0\nM2214|613140|TANDURELLA MANUEL|04/07/1987|1|4|5400.66|23\nM2215|799769|BUTERA FRANCESCO|19/02/2012|U15|5|5400.64|9\nM2224|761831|SIMONTE ANDREA|13/10/2009|U19|5|5394.56|21\nM2274|605964|SENA ANTONIO MASSIMO|06/04/1968|2|5|5358.32|17\nM2276|594587|NIGRO MARCO|19/01/1983|1|5|5357.58|29\nM2283|751438|CARICATO DAVIDE|09/03/2007|U21|5|5351.98|9\nM2291|707909|INGEGNERI DIEGO|11/10/1997|S|4|5345.99|18\nM2294|758051|POMA ANTONINO|27/05/1973|2|5|5340.02|21\nM2300|682546|SCROPPO GIUSEPPE|20/01/1969|2|5|5335.62|25\nM2305|727217|ALESSI GIOVANNI|15/07/1997|S|5|5330.06|8\nM2326|713519|AMODEI PIETRO|11/03/1966|3|5|5312.55|32\nM2327|718727|CANTIO MARCO|29/06/1972|2|5|5308.83|13\nM2333|774539|VILLA ANDREA|13/09/2007|U21|5|5300.87|15\nM2340|729138|COSTABILE ANTONIO|27/07/1965|3|5|5294.08|26\nM2341|715656|D'AGATI MAURO|10/10/1968|2|5|5290.84|28\nM2362|717541|DI BELLA GIUSEPPE|07/10/1996|S|5|5270.12|13\nM2365|734187|COCO GRAZIANO|14/01/2009|U19|5|5262.00|34\nM2398|594535|NIGRO ANTONINO|21/11/1961|4|5|5243.13|29\nM2420|698925|SCAVUZZO SANTO|01/11/1994|S|5|5224.71|31\nM2453|713524|LO IACONO ANTONINO|23/09/1973|2|5|5194.25|32\nM2456|742058|CONDORELLI LUCA|27/06/1995|S|5|5191.67|24\nM2458|604769|AMENTA EMANUELE|04/09/1950|6|5|5190.53|40\nM2477|810287|RAFFO FRANCESCO|30/08/1979|1|5|5179.20|24\nM2520|610469|PICCIONE GIUSEPPE|23/05/1962|4|5|5134.64|19\nM2557|669671|AIELLO LUIGI|02/11/1971|2|5|5107.37|17\nM2577|770157|SALAMONE ALESSANDRO|28/11/1989|S|5|5090.68|37\nM2599|804171|NICOSIA DAVIDE GABRIEL|14/03/2008|U19|5|5073.47|24\nM2620|711255|COSENTINO ALFIO|16/11/1980|1|5|5058.56|14\nM2627|774123|RACITI ANDREA FABRIZIO|12/07/1973|2|5|5053.14|11\nM2632|741945|FERRERI CARLO|03/03/1973|2|5|5049.03|11\nM2638|738797|BADESSA ROSARIO|23/06/2000|S|5|5045.69|13\nM2639|593415|GAGLIANO GIUSEPPE|29/04/1973|2|5|5044.68|6\nM2648|604683|ESPOSITO FILIPPO ROBERTO|23/12/1983|1|5|5036.14|36\nM2671|731885|SIRONI SANDRO|18/01/1969|2|5|5022.82|19\nM2680|592888|MASARACCHIA NICOLO'|28/07/1969|2|5|5015.05|0\nM2690|706212|AGNELLO IVAN|30/09/1969|2|5|5007.27|8\nM2692|623620|NOTO CARMELO|08/04/1959|4|5|5006.71|9\nM2693|612691|CONSALES FRANCO|23/10/1959|4|5|5006.44|39\nM2738|612871|FOTI DOMENICO ALESSANDRO|18/12/1977|2|5|4967.62|41\nM2749|724482|SANGUEDOLCE ITALO|09/09/1972|2|5|4958.29|23\nM2754|713585|SCHEMBARI MASSIMO|27/02/1971|2|5|4953.46|16\nM2821|736407|SAPIENZA MARCO|29/04/2008|U19|5|4889.70|34\nM2822|601954|CELLURA MARCO|06/12/1955|5|5|4889.63|9\nM2869|591928|PUGLISI CARMELO RENZO|10/08/1973|2|5|4852.91|27\nM2876|698448|CIRRITO DAMIANO|24/06/1967|3|5|4847.75|18\nM2889|699098|COCO SEBASTIANO|07/06/1995|S|4|4838.63|10\nM2905|603690|MANTISI MARCO|01/01/1969|2|5|4825.77|42\nM2909|601646|CALI' ANTONIO|31/10/1953|5|5|4822.91|7\nM2950|703379|GIORDANO GIOVANNI MARIA ANTONINO|31/05/1968|2|5|4787.04|31\nM2965|738100|GIANGRECO MICHELE|25/09/1970|2|5|4778.43|42\nM2968|600396|ALACQUA GIUSEPPE|04/10/1969|2|5|4776.14|13\nM2985|707366|FIAMINGO FILIPPO|12/07/1963|3|5|4763.56|1\nM3025|633868|INGEGNERI MICHELANGELO|27/07/1966|3|5|4731.34|18\nM3032|591902|PUGLISI PAOLO PIETRO|27/04/1962|4|5|4725.03|27\nM3047|591621|BUONO ALESSANDRO|24/04/1995|S|5|4709.41|0\nM3060|594533|BLANCO MICHELE|04/11/1959|4|5|4701.14|16\nM3064|605394|VALVO GIUSEPPE|08/03/1977|2|5|4697.05|1\nM3106|604608|GRIMALDI LUIGI MARIA EDOARDO|02/02/1957|5|5|4667.71|1\nM3120|752501|TRUSCELLI CLAUDIO|13/04/2006|U21|5|4658.31|28\nM3122|612694|MOLLICA ERMENEGILDO|13/04/1949|6|5|4657.75|39\nM3125|743634|MILAZZO BENEDETTO|12/10/1987|1|5|4655.54|12\nM3129|591904|RENNA GIOVANNI|29/09/1965|3|5|4652.56|34\nM3130|612269|MINISTERI FRANCESCO|28/03/1958|4|5|4651.77|16\nM3149|729764|CUTALI SIMONE|11/01/2005|U21|5|4639.54|5\nM3150|587350|GUZZARDI FILIPPO|30/05/1973|2|5|4638.30|20\nM3167|765008|LO TURCO ROBERTO|21/12/2006|U21|5|4627.79|11\nM3174|597746|LIBERTO PIERPAOLO|10/06/1962|4|5|4625.31|11\nM3196|610281|SCAVUZZO CARMELO|11/08/1960|4|5|4606.49|31\nM3201|749734|PICCICA CALOGERO|04/04/1967|3|5|4603.49|23\nM3215|707845|TOMASELLA UGO MARCELLO|19/09/1968|2|5|4593.68|43\nM3234|699732|VITELLO ROBERTO|28/07/1992|S|5|4582.22|14\nM3239|774381|MIDOLO VALERIO|21/05/2010|U17|5|4580.55|28\nM3256|593521|CRESPI LUCA GIORGIO MARIA|25/11/1966|3|5|4568.46|10\nM3290|605962|SAVOCA GAETANO|02/05/1976|2|5|4550.98|6\nM3333|719275|NIGRO DAMIANO|28/07/2003|S|5|4525.70|29\nM3343|612219|MAGGIO TOMMASO|26/10/1971|2|5|4521.65|4\nM3347|711301|DI CALOGERO FRANCESCO|20/09/1960|4|5|4519.36|43\nM3377|776231|LO FARO GIULIANO|21/08/2010|U17|5|4497.98|10\nM3378|704071|CULOTTA GIUSEPPE|03/03/1959|4|5|4497.21|37\nM3389|696600|ROMEO CORRADO|14/03/1965|3|5|4484.84|25\nM3392|711938|SIGNORELLO MARIA CARMELO|05/08/1964|3|5|4483.23|17\nM3402|602202|TOMASELLA GIOVANNI|25/06/1986|1|5|4474.96|43\nM3413|812976|GIUFFRIDA GIOVANNI|17/09/1976|2|5|4469.79|18\nM3421|764463|FAILLA SALVATORE STEFANO|10/09/1991|S|5|4463.69|11\nM3430|612265|DI GIACOMO GIUSEPPE|20/11/1963|3|5|4459.35|29\nM3446|715279|RICCOBONO MIMMO PAOLO|03/11/1957|5|5|4447.22|8\nM3456|599252|DE CRISTOFARO SERGIO|08/04/1962|4|5|4441.62|36\nM3482|795339|LOMBARDO FILIPPO|26/01/2009|U19|5|4422.91|12\nM3485|711396|FORMICA SERGIO|24/01/1960|4|5|4421.46|44\nM3527|716346|DI LISI ANGELO|02/12/2002|S|4|4398.29|15\nM3545|725008|SOLLAMI GIUSEPPE|03/10/1967|3|5|4391.56|23\nM3562|612274|SALERNO BRUNO|06/11/1956|5|5|4382.71|45\nM3572|729162|NAPOLITANO GIUSEPPE|08/08/1965|3|5|4374.57|16\nM3613|711861|MARZELLA DAVIDE|12/12/1985|1|5|4350.73|43\nM3620|722994|SCIBILIA ANTONIO MARIO|31/01/1962|4|5|4348.01|13\nM3621|726901|CIPOLLA GIULIO|05/11/1992|S|5|4346.42|46\nM3637|698248|GENTILE MARCO|10/01/1996|S|5|4336.79|17\nM3640|729163|NICOLOSI ANDREA|26/11/1980|1|5|4335.67|25\nM3643|640448|CERNIGLIARO GIUSEPPE|04/11/1960|4|5|4332.11|12\nM3651|749638|GUERRINI GIANLUIGI|13/09/1979|1|5|4327.15|30\nM3672|759653|DATTOLO DANIELE|17/11/1984|1|5|4313.38|21\nM3684|604631|LOMBARDO FRANCESCO|07/03/1988|S|5|4307.53|44\nM3690|738304|LO BIANCO MASSIMILIANO|28/02/1989|S|5|4304.83|8\nM3698|605135|RAPISARDA LUCIO|05/09/1957|5|5|4300.65|33\nM3712|705154|CURCIO FRANCESCO|23/10/1968|2|5|4294.99|11\nM3715|744594|TORRE ANTONINO|05/05/1999|S|5|4293.16|47\nM3718|625273|DI GLORIA ROSARIO|25/07/1993|S|5|4292.43|43\nM3719|734678|CAMARDA FRANCESCO|02/07/1959|4|5|4292.18|18\nM3733|610283|ADDIERI IVANO|03/02/1977|2|5|4282.42|25\nM3737|730243|GALLETTI IONUT|20/07/1994|S|5|4280.34|27\nM3739|772376|MACRI' GIOVANNI|01/09/1971|2|5|4279.11|7\nM3763|706195|CUCE' ANTONIO|19/06/1995|S|5|4262.86|33\nM3804|758104|PALADINO SANTO|31/07/1964|3|5|4238.49|10\nM3815|728197|FERRARA ROBERTO VITO|05/07/1959|4|5|4233.52|23\nM3818|612744|ALTOMONTE FRANCESCO|03/12/1963|3|5|4232.66|40\nM3829|811340|PATANE' FEDERICO|16/09/2014|U13|6|4226.44|36\nM3832|719333|DISTEFANO ROBERTO|17/04/1964|3|5|4224.08|8\nM3842|697488|SPANO' ANGELO|07/06/1993|S|5|4217.07|0\nM3858|587321|GALLO GIACOMO|06/10/1956|5|5|4205.54|24\nM3868|699997|GALLEA FILIPPO|18/06/1990|S|5|4199.74|42\nM3877|734667|SANTANGELO CLAUDIO|27/04/1970|2|5|4190.36|46\nM3880|707371|BELLOMO GAETANO SALVATORE|13/09/1963|3|5|4188.32|1\nM3884|701448|MANETTO GAETANO DAVIDE|13/07/1974|2|4|4185.80|47\nM3901|702598|DI BELLA CARMELO MARCO|05/11/1998|S|5|4176.30|33\nM3904|701562|GRANA' VINCENZO|06/09/1981|1|5|4175.56|5\nM3912|602248|BUONO LUCIANO|29/06/1962|4|5|4170.22|0\nM3976|605614|DI MAURO PIETRO|20/01/1954|5|5|4135.76|5\nM3977|733507|SALLUZZO FEDERICO|31/05/1971|2|5|4135.25|17\nM3997|606753|PANDOLFINI CARLO|06/04/1961|4|5|4125.38|11\nM4003|738226|DURANTE GIANMATTEO|17/09/1972|2|5|4121.88|26\nM4006|605948|SUERI MASSIMO|02/02/1960|4|5|4120.96|3\nM4023|597750|CATRAME GUALTIERO|24/04/1991|S|5|4110.04|36\nM4045|733842|ARMELI MOCCIA GIUSEPPE|19/03/1980|1|5|4091.02|28\nM4082|613147|MARU' SANTI|11/07/1968|2|5|4069.36|24\nM4101|728575|LA NEVE ROBERTO|21/02/1972|2|5|4055.48|8\nM4112|612204|GANDOLFO FRANCESCO|11/02/1960|4|5|4049.40|4\nM4115|736912|VITALE GIANCARLO|17/11/1967|3|5|4048.43|16\nM4119|716189|RAIMONDI FORTUNATO|08/11/1968|2|5|4046.58|37\nM4141|612858|SINATRA VINCENZO|06/12/1951|6|5|4031.88|44\nM4165|768224|CALDERARO CRISTIANO CARLO|23/09/2008|U19|5|4013.23|10\nM4178|598514|SPINA SALVATORE|18/05/1954|5|5|4005.07|33\nM4186|696602|ABBATE GIACOMO|18/07/1989|S|5|4000.72|28\nM4200|596094|BOVE FABRIZIO|24/04/1961|4|5|3995.41|27\nM4202|738227|GIUNTA ORAZIO|12/05/1963|3|5|3994.47|26\nM4203|728405|CHINNICI FRANCESCO|15/05/1950|6|5|3994.14|8\nM4218|722119|TAGLIARINO VINCENZO BORIS|01/07/1990|S|5|3982.93|4\nM4233|711855|MORABITO PIETRO|31/10/1960|4|5|3972.97|47\nM4244|741908|IVANOV LALIO|04/10/1972|2|5|3968.42|2\nM4246|804247|CAVALLARO SIMONE|22/09/2012|U15|6|3966.84|14\nM4265|603620|VECCHIO FRANCESCO|16/08/1961|4|5|3957.02|41\nM4273|810338|GRASSO MICHELE|15/03/1996|S|5|3952.63|34\nM4290|601170|FARINA GIANMARCO|14/09/1977|2|5|3945.73|36\nM4306|742466|ATTINA' MARCO|05/06/1998|S|5|3932.86|46\nM4314|709790|FERRARA MARCO|11/01/1997|S|5|3927.11|48\nM4327|699408|DI BELLA GIUSEPPE|21/10/1959|4|5|3919.83|33\nM4347|714953|GERLONI SERGIO|23/03/1959|4|5|3908.97|47\nM4364|742776|STILLONE ARMANDO|25/11/1974|2|5|3898.83|36\nM4365|758059|BARONE MICHELE|04/05/1984|1|5|3898.53|12\nM4372|610862|VARAGONA MAURIZIO|27/01/1960|4|5|3892.48|9\nM4389|772988|FERRANTE LUCA RENATO|11/01/1983|1|5|3881.71|17\nM4411|640840|TRIPO ONOFRIO SALVATORE|24/12/1961|4|5|3870.69|37\nM4414|743587|CICERO FRANCESCO GIUSEPPE|07/01/1970|2|5|3870.51|14\nM4421|752497|OCCHIPINTI NUNZIO|13/03/1956|5|5|3866.19|19\nM4430|730668|LIBRIZZI FABRIZIO|11/06/1964|3|5|3861.31|30\nM4431|735092|FILINGIELI AGOSTINO|07/09/1985|1|5|3861.24|26\nM4466|798534|POLITI ALESSIO|15/09/2013|U15|6|3839.88|14\nM4468|733579|TROVATO SALVATORE|10/09/1968|2|5|3838.01|47\nM4484|607642|LARINA' UBALDO|30/09/1966|3|5|3829.36|0\nM4500|605946|DI VENTI PAOLO|06/01/1961|4|5|3823.90|1\nM4501|704074|TACCINI ROBERTO|14/10/1974|2|5|3823.87|8\nM4536|594537|ROSSINI ANTONINO|26/05/1949|6|5|3803.98|29\nM4546|605596|VASTA ROSARIO|07/10/1954|5|5|3800.31|39\nM4566|766760|GRILLO FRANCESCO|14/01/1995|S|5|3789.44|10\nM4594|764642|TURCU STEFANO ALEXANDRU|20/04/2005|U21|5|3776.39|49\nM4606|597781|RAGUSA GIOVANNI|08/02/1983|1|5|3769.63|11\nM4607|612748|MESSINA ENRICO|13/08/1972|2|6|3769.45|39\nM4624|766438|FERRARA ANDREA|12/11/2004|S|5|3760.75|17\nM4627|776200|BIVONA ANTONINO|30/04/1977|2|5|3760.18|21\nM4643|728816|MIGLIORISI GIORGIO|06/02/1964|3|5|3743.89|16\nM4661|724519|RESTIVO DOMENICO|23/11/1990|S|5|3734.17|21\nM4671|750131|CALLERI GIOELE|03/05/2008|U19|5|3728.88|40\nM4694|773569|PALELLA EMILIO SALVATORE|25/12/1975|2|5|3713.59|47\nM4702|611715|CALABRETTA CARMELO|23/10/1976|2|5|3709.67|25\nM4729|725012|PINELLI ALESSANDRO MICHELE|18/04/1967|3|5|3692.97|23\nM4732|610868|BUCCA SAMUELE|09/05/1972|2|5|3692.64|28\nM4741|772426|BONSIGNORE ANDREA|22/10/1988|S|5|3689.29|34\nM4764|777119|ZHOU DARIO|12/08/2009|U19|6|3674.64|17\nM4770|712048|MECCA TOMMASO|11/08/1969|2|5|3671.65|35\nM4783|765172|FERRETTI MARIO|21/10/2005|U21|5|3665.39|28\nM4799|810494|SCARDAMAGLIA GIUSEPPE|24/06/1948|6|5|3657.64|9\nM4818|803755|GIACALONE ANDREA|13/09/2013|U15|5|3647.37|49\nM4826|810286|RAFFO SALVATORE ANTONIO|22/10/1971|2|5|3644.56|24\nM4837|767043|CATANIA DARIO|26/10/2011|U17|6|3639.38|10\nM4838|744272|LARINA' ANDREA|09/10/2008|U19|5|3638.70|0\nM4841|597772|GALIANO ANTONINO|24/06/1978|1|5|3637.99|50\nM4842|598245|CUNTRO' FABIO|12/04/1957|5|5|3637.29|5\nM4843|723843|VITALE GIUSEPPE|06/07/1970|2|5|3637.07|16\nM4861|702016|ADDIERI CALOGERO ATTILIO|18/06/1975|2|5|3625.77|25\nM4916|770903|RUGGIERI FRANCESCO PIO|09/05/2008|U19|6|3596.66|34\nM4930|701352|TORNATORE ANTONINO|02/06/1961|4|5|3592.04|35\nM4941|728868|LACAGNINA GIUSEPPE|14/06/1960|4|5|3585.73|23\nM4957|733611|MARCHETTA DANIELE|18/04/1997|S|5|3574.34|13\nM4989|704078|CINA' DANIELE|15/05/1955|5|5|3556.67|8\nM5009|758079|ROSSELLI GIOVANNI BATTISTA|29/01/1975|2|5|3547.64|21\nM5017|725098|ANZALONE GIOVANNI|18/01/1967|3|5|3544.11|47\nM5036|762046|BARONE ALESSIO|17/04/2010|U17|6|3534.42|12\nM5054|701391|GIUDICE GIUSEPPE|18/03/1959|4|5|3525.85|11\nM5060|760825|ODDO SALVATORE|18/10/1972|2|5|3520.12|23\nM5076|607737|AVENI ROSARIO|11/08/1950|6|5|3507.64|33\nM5085|718145|VARAGONA EMANUELE|22/09/1999|S|5|3502.05|9\nM5106|775086|FAILLA ORAZIO|12/12/2009|U19|6|3492.78|26\nM5135|749257|POTENZA BRUNO EMANUELE|09/07/1973|2|5|3479.78|1\nM5148|738228|GIURDANELLA ANDREA|19/11/1987|1|5|3471.58|26\nM5170|714857|RODI SALVATORE|29/01/1975|2|5|3461.88|12\nM5186|602250|RAMPELLO ALBERTO|12/01/1962|4|5|3450.84|0\nM5188|612284|AMATO GIUSEPPE|01/08/1972|2|5|3448.70|45\nM5199|729144|FORESTA DARIO|10/10/1973|2|6|3440.35|47\nM5206|732484|DI MARTINO MARIO|12/08/1964|3|5|3438.48|29\nM5212|702071|ZUCCARELLO SANTO BENEDETTO|04/06/1964|3|5|3434.53|47\nM5238|711186|TOMASELLO ORAZIO|11/08/1961|4|5|3421.76|47\nM5239|738188|MORUZZI FABIO|28/08/1965|3|5|3421.61|5\nM5265|732635|TRICOLI BRUNO|03/09/1963|3|6|3407.64|23\nM5277|775263|AVERNA CALOGERO|02/07/1963|3|6|3401.19|20\nM5281|707947|BORGATO ANDREA|14/12/1972|2|5|3394.13|28\nM5285|768397|AGOSTA SERGIO|26/02/1969|2|6|3391.24|26\nM5306|775291|GULIZIA ALESSANDRO|29/04/1980|1|6|3382.00|20\nM5332|766772|CALI' VALERIO|23/05/1991|S|6|3365.58|17\nM5339|609085|CARASI CORRADO|20/12/1946|7|6|3359.14|39\nM5344|770106|LA CORTE ANDREA|15/07/2009|U19|6|3357.44|23\nM5352|593409|PATELMO BASILIO|05/10/1959|4|6|3349.56|31\nM5357|606443|CANTONE GABRIELE|25/03/1967|3|6|3345.62|10\nM5378|732614|FERRARA MARIO|10/07/1961|4|6|3328.72|23\nM5384|718377|BERTELLA DANIELE|05/02/1959|4|6|3325.19|28\nM5395|764455|SALERNO ANTONIO|15/08/1961|4|6|3316.82|12\nM5396|715993|ZAPPIA ADRIANO|24/06/1995|S|6|3315.70|26\nM5451|725009|MICCICHE' TULLIO|21/11/1956|5|6|3285.88|51\nM5453|743559|BULDRINI CHRISTIAN|13/01/1971|2|6|3285.60|16\nM5461|699727|PATANE' LEONARDO|27/09/1964|3|6|3280.93|14\nM5472|697202|SANTINELLI MARCO|03/10/1971|2|5|3268.87|28\nM5510|613069|MICELI SALVATORE|06/04/1954|5|6|3238.53|0\nM5518|728910|PALERMO GIACOMO|30/08/1971|2|6|3233.16|16\nM5548|712077|CORTELLESE ANDREA|18/12/1984|1|6|3215.52|34\nM5558|743501|SALADINO MICHELE|04/06/1955|5|6|3210.21|4\nM5574|770183|CARRARA FRANCESCO PAOLO|18/11/1963|3|6|3199.83|12\nM5590|764985|DI PIETRO GIOVANNI|21/09/1967|3|6|3194.12|0\nM5599|601142|CATRAME GIORGIO|16/08/1959|4|6|3189.67|36\nM5605|701527|DOMICOLI SALVATORE|12/06/1972|2|6|3185.99|24\nM5625|776574|PRATO GIUSEPPE|08/04/1955|5|6|3176.26|18\nM5647|702144|PUGLISI EMANUELE|29/06/1971|2|6|3164.85|7\nM5653|772344|LA CORTE SALVATORE MICHELE|11/05/1975|2|6|3161.15|23\nM5717|738233|OCCHIPINTI GIANLUCA|02/03/1988|S|6|3130.47|26\nM5721|738060|MAGRO DAMIANO|22/05/1985|1|6|3127.86|16\nM5762|720472|BUSARDO' ROBERTO|14/02/1996|S|6|3101.26|28\nM5766|592021|ROMOLI NICOLA|05/06/1947|7|6|3099.94|44\nM5784|594191|GARUFI ALESSIO|08/05/1978|1|6|3085.83|7\nM5846|727622|DRAGNA ALESSIO BALDASSARE|19/12/1982|1|6|3032.47|28\nM5848|738280|BRUNO SALVATORE LUIGI GIUSEPPE|20/01/1954|5|6|3032.13|23\nM5876|774380|MIDOLO ERASMO|24/11/1969|2|6|3021.26|28\nM5899|795521|GIURATO ALESSANDRO|12/02/1960|4|6|3008.01|33\nM5911|697963|GAGLIANO MAURO|20/02/1970|2|6|3002.81|9\nM5914|758305|CAMILLERI GABRIELE|30/04/1991|S|6|3001.55|17\nM5926|592019|GAROFALO CARMELO|01/03/1955|5|6|2994.46|44\nM5941|741997|CORDARO GIOVANNI|19/08/1960|4|6|2980.57|13\nM5945|702143|MENTO GIOVANNI|18/01/1958|4|6|2979.23|7\nM5965|610296|SALVAGGIO CARMELO|23/04/1971|2|5|2967.30|31\nM5971|612863|GARUFI GIUSEPPE-SALVATORE-ANTONINO|15/10/1960|4|6|2963.62|41\nM5992|764637|QUINCI GINO|21/01/1991|S|6|2948.43|49\nM6019|743566|MINARDI GIULIO|09/11/1961|4|6|2925.41|16\nM6020|768181|NICCHI DARIO|25/02/1976|2|6|2924.92|4\nM6026|610777|SOFIA CARMELO|10/07/1954|5|6|2923.52|27\nM6080|743755|MAGRI' SEBASTIANO|21/04/1967|3|6|2893.98|47\nM6100|703028|NICOSIA GIUSEPPE|23/02/1974|2|6|2876.81|47\nM6128|699407|SUSINNA GAETANO|28/07/1955|5|6|2867.50|33\nM6167|697964|CARLINO ROSOLINO|11/10/1964|3|6|2838.19|8\nM6173|728324|SACCA' RICCARDO|01/04/1967|3|6|2836.57|41\nM6269|776188|CIAVORELLA GUGLIELMO|28/09/1964|3|6|2771.50|29\nM6275|736314|LA LUCE SALVATORE LUCIANO|27/10/1957|5|6|2769.50|12\nM6293|794143|NOVO ANDREA|22/11/2005|U21|6|2760.51|47\nM6321|750040|CONDORELLI GIUSEPPE|11/11/1963|3|6|2740.41|17\nM6323|743582|BELVEDERE LUIGI|25/05/1968|2|6|2739.11|52\nM6347|800339|BUTERA MARCELLO|25/09/1981|1|6|2726.53|9\nM6355|724239|APRILE MICHELE|07/08/1987|1|6|2719.75|28\nM6366|758108|SCUDERI VINCENZO|25/03/1972|2|6|2711.53|21\nM6376|752455|LA MONICA DANIEL|11/11/2003|S|6|2705.93|7\nM6386|607736|ALIBRANDI ALFREDO|03/01/1954|5|6|2701.67|33\nM6424|733576|SINISCALCHI ANTONIO|04/07/1964|3|6|2670.51|52\nM6484|775074|MONTAGNO DARIO|04/06/2004|S|6|2623.11|46\nM6502|799412|ALFANO MAURILIO|07/08/1969|2|6|2611.85|8\nM6539|731856|LACERATI RENATO MANUEL|27/03/2000|S|6|2588.02|28\nM6567|718815|DI GIORGIO SALVATORE|07/08/1956|5|6|2567.47|30\nM6568|633792|LA MATTINA GIOVANNI|24/06/1954|5|6|2567.35|28\nM6575|738106|PIAZZA EMANUELE|24/06/1989|S|6|2563.89|42\nM6579|594559|CIAVORELLA GIOVANNI|08/05/1966|3|6|2559.84|29\nM6585|696072|RINI NICOLO' MARIO|16/03/1952|6|6|2554.72|9\nM6587|710903|FIUMARELLI STEFANO|23/10/1959|4|6|2553.54|28\nM6629|743596|GUGLIELMINO GIOVANNI|29/04/1966|3|6|2526.77|47\nM6630|712409|BRUNO PAOLO|06/09/1954|5|6|2526.15|6\nM6632|796341|SFRAMELI GIUSEPPE|18/01/1959|4|6|2525.41|20\nM6665|698356|LA ROSA STEFANO|11/05/1965|3|6|2499.47|26\nM6673|604668|PULVIRENTI ALFIO|28/07/1952|6|6|2493.28|35\nM6680|701350|PUGLISI GIUSEPPE|12/07/1964|3|6|2489.84|35\nM6692|774349|FIGURA ROBERTO|07/02/1965|3|6|2479.04|20\nM6705|745494|MAGRA MATTIA|11/08/1999|S|6|2467.09|47\nM6709|749770|SAPIENZA MARIO|03/05/1957|5|6|2464.32|44\nM6714|764655|GAGLIANO GIANCARLO|23/02/1962|4|6|2460.72|30\nM6739|772326|LO MAGNO GIOVANNI LUCA|21/03/1979|1|6|2442.84|23\nM6749|810477|STIMOLO GIUSEPPE|09/07/1980|1|6|2436.60|53\nM6759|772314|COLLACCHI MARIO|29/05/1972|2|6|2425.74|23\nM6766|750367|SIMONETTI LUIGI|16/07/1965|3|6|2419.57|7\nM6777|737943|SOLLAMI RODOLFO|06/03/2006|U21|6|2411.85|23\nM6787|765744|CALCAGNO CARMELO|28/07/2006|U21|6|2406.27|27\nM6796|733437|ROMEO COSIMO|27/01/1965|3|6|2398.35|29\nM6806|774767|LUCCHESE SALVATORE|11/12/2007|U21|6|2388.53|37\nM6822|623505|LUCCHESE ANTONINO|18/05/1971|2|6|2373.54|31\nM6827|725010|DELL'UTRI MICHELE|12/02/1957|5|6|2370.80|23\nM6870|747445|MAJORANA ARMANDO|22/06/1954|5|6|2347.21|54\nM6879|782805|TOSCANO FABRIZIO|11/11/1981|1|6|2337.67|36\nM6882|733440|SANTAERA CARMELO|14/09/1973|2|6|2334.51|16\nM6883|744157|SUDANO GIORGIO|15/09/1978|1|6|2334.01|26\nM6889|764255|LIGAMMARI ROSARIO|24/04/1990|S|6|2330.94|37\nM6890|737228|CAMPISI FRANCESCO ANTONIO|13/09/1959|4|6|2330.79|11\nM6902|760915|DIFALCO ROBERTO|12/11/1971|2|6|2321.15|16\nM6911|727784|BARBAGALLO FLVIO PIO|21/03/2003|S|6|2315.34|47\nM6918|812985|VITALE ALBERTO ORAZIO|19/09/1957|5|6|2310.76|33\nM6924|803975|ARINELLA ANTONIO|28/08/2015|U13|6|2307.51|55\nM6942|750336|BUTTA' RICCARDO PIO|06/05/2003|S|6|2296.73|7\nM6956|604766|PETRUZZELLI EMANUELE|05/10/1960|4|6|2288.77|40\nM7011|727625|GENOVESE GUGLIELMO|08/03/1980|1|6|2239.79|28\nM7016|778541|TROVATO VINCENZO|11/08/1976|2|6|2236.14|54\nM7031|798119|GRIMAUDO RICCARDO|01/04/2004|S|6|2228.42|28\nM7032|782991|ADAMO FRANCESCO|14/07/1959|4|6|2223.90|26\nM7054|760939|MUSUMECI SALVATORE|07/11/1977|2|6|2208.98|16\nM7063|741938|COCO ALFREDO|11/10/2010|U17|6|2201.64|34\nM7068|765270|LO SAURO SIMONE|05/04/2000|S|6|2198.86|17\nM7095|727065|MARTINES FRANCESCO LUCA|27/09/1995|S|6|2180.80|28\nM7096|764625|AMODEO SEBASTIANO|26/12/1980|1|6|2179.57|49\nM7098|767201|BOMBACE MAURIZIO|08/01/1961|4|6|2174.88|9\nM7102|783012|QUATTROPANI PIETRO|10/02/1967|3|6|2168.83|13\nM7105|813582|ROOHULAMIN DARIO|14/11/2006|U21|6|2165.51|17\nM7127|794249|LEOTTA GIUSEPPE|09/09/1976|2|6|2144.30|14\nM7133|749182|BARCELLA CARMELO|22/07/1965|3|6|2136.99|27\nM7138|732700|RIOTTA ROBERTO|04/07/1991|S|6|2131.96|28\nM7146|774764|CARROCCIO BENEDETTO|06/06/2006|U21|6|2125.64|37\nM7158|770781|POIDOMANI ANDREA|06/03/1979|1|6|2116.37|26\nM7170|612271|SORTINO RAFFAELE|20/02/1966|3|6|2102.07|16\nM7192|755643|NOTARRIGO CALOGERO SIMONE|25/07/2009|U19|6|2088.28|48\nM7273|767615|BONAFEDE GABRIELE|03/03/2005|U21|6|2024.66|49\nM7290|767614|ASARO FRANCESCO|14/07/1981|1|6|2012.20|49\nM7317|767516|ALTAMORE MICHELANGELO|09/02/1978|1|6|1991.08|17\nM7336|774774|FALLICO DANIELE|19/11/2003|S|6|1964.66|46\nM7362|796531|TRIO ANDREA|19/04/1977|2|6|1945.61|13\nM7372|786092|DI LAVORE CALOGERO|07/01/1977|2|6|1936.92|6\nM7386|778254|PLUCHINO MARCO|24/04/1978|1|6|1926.34|26\nM7389|798010|LO BELLO FABIO|14/06/1978|1|6|1922.50|44\nM7394|750140|DI MARTINO GIOVANNI|24/06/1954|5|6|1918.27|26\nM7469|719322|GIANNOLA MASSIMILIANO|12/04/1987|1|6|1837.22|28\nM7498|772423|CARUSO GIOVANNI SALVATORE|04/06/1960|4|6|1814.48|10\nM7509|733323|CHILLEMI MASSIMO|12/11/1977|2|6|1801.17|27\nM7510|755644|NOTARRIGO GIUSEPPE EMANUEL|25/09/2010|U17|6|1800.74|48\nM7530|778508|GRECO PIETRO|23/08/1964|3|6|1787.74|28\nM7538|810258|TINNIRELLO GIANMARCO|22/07/1975|2|6|1782.81|24\nM7555|718449|ANDALORO ENRICO|02/12/1956|5|6|1761.18|17\nM7557|812974|DI NATALE LUCA|19/01/1982|1|6|1760.34|5\nM7577|733866|MAGRA ANTONINO|23/03/1976|2|6|1735.26|27\nM7587|765299|MORABITO SALVATORE|11/08/1963|3|6|1726.93|7\nM7609|829377|CERVELLO CHRISTIAN|18/01/2003|S|6|1701.18|9\nM7655|774456|SPINA FRANCESCO|29/08/2007|U21|6|1648.30|49\nM7660|800188|LOMBARDO GIUSEPPE|21/03/1961|4|6|1643.68|24\nM7665|786149|VETRI FILIPPO GIUSEPPE|11/10/1971|2|6|1640.44|43\nM7667|764640|SCIACCA GIUSEPPE|30/08/1982|1|6|1637.65|49\nM7671|729589|GIROLAMO MASSIMO|17/09/1969|2|6|1632.38|7\nM7694|743819|GIROLAMO ROBERTO|25/09/1967|3|6|1608.32|7\nM7696|803782|AUDITORE WALTER|09/06/1984|1|6|1599.18|7\nM7699|769537|PORTELLI SALVATORE|31/05/1974|2|6|1598.05|51\nM7713|748449|CUPPARI CARMELO|06/01/1939|7|6|1586.23|9\nM7728|765569|SINNONA MIRKO|21/10/2008|U19|6|1564.77|5\nM7746|769532|CALLARI ROSARIO EMANUELE|26/03/1994|S|6|1545.48|51\nM7754|802593|FERRO FRANCESCO|19/12/2007|U21|6|1537.48|9\nM7762|775964|D'AURIA SALVATORE|20/09/1970|2|6|1517.71|51\nM7779|811256|DI NATALE LEANDRO|20/06/2016|U11|6|1492.59|5\nM7818|761407|FIGURA NICOLO'|13/02/2012|U15|6|1434.70|5\nM7820|790841|GIAIMO NATALINO|25/12/1981|1|6|1431.23|53\nM7826|769599|PAPPALARDO ANGELO|14/12/1958|4|6|1418.90|33\nM7827|774572|TANNURELLA ANTONINO|29/12/1969|2|6|1418.87|51\nM7858|799001|GIUNTA FRANCESCO|19/07/2015|U13|6|1379.87|55\nM7863|767461|PITARRESI SALVATORE|19/07/1972|2|6|1373.64|28\nM7907|810751|CATANZARO FAUSTO|16/07/1978|1|6|1306.34|53\nM7912|765269|LO FARO CARMELO|08/02/2003|S|6|1299.11|17\nM7936|805780|PANCIA UGO|01/04/1976|2|6|1256.63|45\nM7974|812297|BARBAGALLO SAUCEDO MASSIMILIANO|26/11/2012|U15|6|1192.77|36\nM7978|814909|RUSSO GIOVANNI|22/07/2010|U17|6|1182.61|8\nM7984|763703|GIORDANO ANDREA|06/06/2006|U21|6|1167.59|7\nM7993|811337|NERI ANDREA|14/07/2013|U15|6|1152.59|17\nM7996|772731|PANARELLO ANDREA GIUSEPPE|01/12/2009|U19|6|1146.92|25\nM8066|800723|LA FERRERA ALDO|30/12/1969|2|6|1052.76|38\nM8093|830561|LA PICA LEONARDO|17/07/1973|2|6|1015.53|9\nM8131|605831|CORRADI GIOVANNI|19/08/1976|2|6|952.53|36\nM8136|751375|SALERNO GIUSEPPE|28/06/2012|U15|6|940.25|48\nM8151|595754|PERRONE ATTILIO|14/11/1976|2|6|909.89|13\nM8167|846226|CRASCI SEBASTIANO|06/11/1975|2|6|870.50|56\nM8363|831001|SILIATO ALESSANDRO|13/04/2009|U19|6|643.00|10\nM8371|824928|MARGARONE FRANCESCO|28/05/1975|2|6|633.72|47\nM8378|839790|SAMPINO ANDREA SAMUELE|27/09/2001|S|6|622.91|8\nM8379|818203|MICELI FABIO|24/03/1981|1|6|620.05|40\nM8388|711033|BISCONTI SIMONE|23/08/1994|S|6|614.00|28\nM8400|846181|GRASSO DAVIDE|26/01/1984|1|6|604.00|34\nM8421|810360|LIBERTO VALERIO|19/04/2011|U17|6|592.34|15\nM8426|610780|BALZANO CIRO|09/01/1980|1|6|589.85|56\nM8427|811052|CUCUCCIO NICOLO'|17/10/2010|U17|6|589.70|34\nM8468|811379|D'ARRIGO RUBEN|26/04/2011|U17|6|557.45|36\nM8482|846339|GRASSO DAMIANO|14/03/1991|S|6|547.96|54\nM8483|813927|PRICOCO ALESSANDRO|15/09/2017|U11|6|547.75|11\nM8499|829845|PADUA FRANCESCO|20/03/2014|U13|6|533.25|29\nM8512|816710|RAGAGLIA GIUSEPPE|03/06/1982|1|6|522.07|54\nM8519|836343|CASSANITI DARIO|06/04/1975|2|6|516.00|56\nM8530|729114|BROCATO CLAUDIO|03/07/1960|4|6|508.43|30\nM8553|828682|INCOGNITO CHRISTIAN|24/10/2006|U21|6|496.53|13\nM8561|829041|COSTARELLI SALVATORE|07/09/1967|3|6|488.70|33\nM8564|825527|CINA' ANTONIO|28/10/1972|2|6|487.75|4\nM8566|810793|GENTILE LUCIANO|01/07/2016|U11|6|487.20|28\nM8580|846076|TRAPOLINO PASQUALE|28/01/1977|2|6|477.47|21\nM8640|833998|FAZZIO GRAZIANO|04/09/1977|2|6|442.00|33\nM8641|817042|CRISAFULLI EMANUELE|12/11/1999|S|6|441.64|47\nM8680|794228|TUDISCA GIANFRANCO|12/10/1963|3|6|415.10|53\nM8686|816503|DI DIO GABRIELE|11/10/2004|S|6|413.58|33\nM8724|816284|DI DIO MICHELE|11/10/2004|S|6|386.41|27\nM8730|815833|FERRARO FRANCESCO|05/03/2011|U17|6|383.62|28\nM8776|846413|VALENTI CARMELO FABIO|22/05/1997|S|6|359.00|47\nM8801|846000|NERI LORENZO|05/05/1979|1|6|348.00|17\nM8836|846798|POLIZZI FULVIO|02/07/1974|2|6|332.00|20\nM8836|846589|FICHERA SALVATORE|30/10/2006|U21|6|332.00|34\nM8842|813926|PRICOCO ALBERTO FRANCESCO|01/09/1981|1|6|329.00|11\nM8843|816705|LESNJAKOVIC MIRKO|04/10/1958|4|6|328.95|41\nM8850|818015|AVERNA GIUSEPPE|11/06/1960|4|6|325.47|51\nM8898|829686|MASTROLEMBO VENTURA SANTO|19/04/1999|S|6|302.91|53\nM8937|804961|RIBAUDO ANDREA|17/10/2011|U17|6|284.66|37\nM8981|797464|CACI ANGELO|09/03/2005|U21|6|265.98|51\nM8984|825532|BELLAVIA GIOVANNI|19/11/2012|U15|6|264.63|42\nM9037|802111|BRANCATI ARCANGELO|08/03/1955|5|6|240.36|45\nM9040|831030|LA ROSA GIUSEPPE|28/07/1983|1|6|238.09|51\nM9046|829097|PENNISI GIUSEPPE|20/04/1960|4|6|232.43|33\nM9058|830692|PAPPALARDO MARCO|03/08/1986|1|6|222.00|54\nM9065|831956|TORREGROSSA DANIELE|04/03/2016|U11|6|214.00|3\nM9076|820023|RUSSO ALESSANDRO|14/05/1972|2|6|206.76|8\nM9081|813921|BELLONE CARMELO|16/06/2010|U17|6|203.70|11\nM9143|833999|ROSANO NUNZIO LUCA|14/03/1985|1|6|173.49|33\nM9144|812973|D'AMICO ROSARIO PASQUALE|10/04/1966|3|6|173.47|18\nM9149|845990|LICARI VINCENZO|17/10/1992|S|6|173.00|49\nM9184|793165|FOSSI IVANO|14/05/1975|2|6|146.00|57\nM9221|811242|BLANCATO EMANUELE|09/04/2013|U15|6|122.61|10\nF88|603665|MARKOVA YULIYA|04/12/1978|1|3|7717.01|4\nF99|738824|VENUTO MATILDE|14/08/2008|U19|3|7418.98|10\nF109|772133|CUMBO CLARA|18/06/2012|U15|3|7154.45|4\nF150|748231|CARONNA MARTINA|27/12/2010|U17|3|6643.51|15\nF168|748508|AMATO FEDERICA|30/06/2011|U17|3|6413.92|10\nF184|697484|MINUTOLI CLAUDIA|28/01/1998|S|3|6074.76|7\nF227|706514|DOMICOLI FEDERICA|08/03/2001|S|4|5572.16|24\nF243|724526|PALMISANO GIULIA|09/01/2007|U21|4|5416.81|15\nF293|605129|SULFARO ROSA|13/05/1978|1|2|4835.63|10\nF307|719162|SPAMPINATO GESSICA|29/06/1992|S|4|4724.38|22\nF318|640925|GRASSO SIMONA|21/01/1996|S|4|4607.94|7\nF321|727235|QUATTROCCHI MARIA LUISA|25/11/1965|3|4|4576.94|8\nF335|774649|MIRENDA MARIKA|08/06/2005|U21|4|4476.33|17\nF361|793845|FASO MILENA|16/12/2015|U13|4|4262.49|4\nF374|699994|APARO FRANCESCA|18/05/1964|3|4|4147.50|17\nF384|737653|VELTRI MARIKA|25/04/2008|U19|4|4047.60|10\nF404|758101|BARONE VITA|21/05/1999|S|4|3899.05|12\nF410|765305|MARABELLO MARIA CRISTINA|27/02/1981|1|4|3852.33|7\nF418|764978|MONTALTO SABRINA|15/12/2001|S|4|3782.23|4\nF435|793690|CATANIA LUCIA ERICA|11/02/1997|S|5|3646.27|35\nF455|707988|MILITELLO ERIKA MARIA|25/06/1998|S|5|3490.13|15\nF481|758083|SCALABRINO ANTONINA DEBORAH|16/01/1984|1|5|3267.76|12\nF482|768189|ALTESI MARIKA|03/01/2015|U13|5|3260.33|12\nF496|771538|VIOLA ZAIRA|06/04/2011|U17|5|3146.40|34\nF515|758054|AGOSTA MARIA STELLA|02/12/1976|2|5|2978.85|21\nF521|720471|BORGOGNONE NOEMI|21/04/1992|S|5|2936.16|22\nF570|698695|MONTANTI SANDRA|26/05/1964|3|5|2633.17|21\nF576|766948|CALABRESE SOFIA|20/12/2010|U17|5|2600.28|0\nF621|758600|CRUCCETTI SILVIA|15/01/1972|2|5|2378.28|13\nF624|772139|FORMICA VIOLA|23/01/2012|U15|5|2361.60|40\nF660|729514|DI GIROLAMO VINCENZA|04/01/1991|S|5|2167.91|49\nF667|708178|CASCIO ROBERTA|25/02/1965|3|5|2136.56|28\nF672|736855|SCHILIRO' LAURA|23/01/1977|2|5|2088.79|27\nF683|764279|ARRIGO GIULIA|20/08/2014|U13|5|2039.03|4\nF685|750084|BONGIOVANNI ROBERTA|12/10/2002|S|5|2028.54|3\nF727|744268|ANZALONE AMBRA|30/11/2006|U21|5|1757.22|47\nF736|710762|D'AMICO SOFIA|27/08/2004|S|5|1712.04|22\nF750|766307|RUSSO MARIA|13/07/1961|4|5|1628.78|33\nF776|725197|MARCHESE LUCIA|25/10/1998|S|5|1387.34|17\nF777|766267|TUMBARELLO PAMELA|20/06/1985|1|5|1356.04|4\nF792|795518|BARBAGALLO ROSARIA|08/01/1960|4|5|1186.75|33\nF803|814192|DILIBERTO NOEMI|06/03/2016|U11|5|1066.80|37\nF827|797098|MAIMONE SEBASTIANA|12/06/1968|2|5|806.37|7\nF828|779131|CALABRESE SVEVA|13/01/2016|U11|5|785.44|0\nF831|811040|PATTI SERENA|31/01/2009|U19|5|716.22|34\nF839|717188|MARTIROSYAN ANAHIT|19/01/1970|2|5|594.68|44\nF845|828290|NOCITA AURORA|12/03/2003|S|5|564.73|11\nF881|810158|PERNICIARO GIORGIA|13/11/2015|U13|5|308.00|37\nF897|793068|ABATE ANNA|20/08/2004|S|5|273.14|49\nF916|817043|DRAGO ADELE|07/12/2002|S|5|202.22|47\nF929|795320|SAGLIMBENI SANTINA CONCETTA|28/05/1974|2|5|144.00|41"};
+
+</script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = x => { const r = Math.round(x * 100) / 100; return String(r).replace('.', ','); };
+const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+const oggi = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
+
+const LS = 'torneo-svizzero-pingpong-v1';
+let S = { tornei: {}, corrente: null };
+let vista = 'turni', turnoVisto = null;
+const aperti = new Set(), bozze = {};
+
+/* ---------- Dati di esempio ---------- */
+function creaEsempio() {
+  const nomi = [['Marco Bellini','TT Aurora',2140],['Luca Ferraro','ASD Spin',2075],['Giulia Conti','TT Aurora',1990],['Andrea Galli','Polisportiva Lago',1920],
+    ['Sara Moretti','ASD Spin',1865],['Davide Rinaldi','Polisportiva Lago',1810],['Paolo Greco','TT Aurora',1760],['Chiara Fontana','ASD Spin',1705],
+    ['Matteo Riva','Polisportiva Lago',1650],['Elena Marchi','TT Aurora',1590],['Stefano Testa','',null],['Francesca Villa','ASD Spin',null],['Roberto Sala','',null]];
+  const T = { id: 'esempio', esempio: true, nome: 'Open di Natale (esempio)', data: oggi(), cfg: { ...Engine.cfgDefault(), turni: 5, tavoli: 4 },
+    atleti: nomi.map(([nome, societa, ranking], i) => ({ id: 'e' + i, nome, societa, ranking, stato: 'attivo' })), turni: [], aggiornato: 0 };
+  const sorpresa = new Set(['r1m4', 'r2m3', 'r3m2']);
+  const punteggi = [[3,1],[3,2],[3,0],[3,1],[2,3],[3,2]];
+  for (let r = 0; r < 3; r++) {
+    const t = Engine.accoppia(T).turno;
+    const sx = Engine.seedIndex(T);
+    t.abbinamenti.forEach((m, k) => {
+      if (r === 2 && k >= 2) return;
+      const favA = sx[m.a] < sx[m.b];
+      const vinceA = sorpresa.has(m.id) ? !favA : favA;
+      const [w, l] = punteggi[(k + r) % punteggi.length].slice().sort((a, b) => b - a);
+      const sc = [[11, 7], [11, 9], [12, 10], [11, 5], [13, 11], [11, 8], [11, 6]], ord = [];
+      for (let i = 0; i < l; i++) ord.push('l', 'w');
+      while (ord.filter(x => x === 'w').length < w) ord.push('w');
+      const parziali = ord.slice(0, w + l).map((x, i) => { const [a, b] = sc[(i + k + r) % sc.length]; return (x === 'w') === vinceA ? [a, b] : [b, a]; });
+      m.ris = { tipo: 'normale', sa: vinceA ? w : l, sb: vinceA ? l : w, parziali };
+    });
+    T.turni.push(t);
+  }
+  return T;
+}
+
+/* ---------- Salvataggio locale + cloud ---------- */
+function caricaLocale() {
+  try { const x = JSON.parse(localStorage.getItem(LS)); if (x && x.tornei) S = x; } catch (e) {}
+}
+function salvaLocale() { try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) {} }
+
+let db = null, utente = null, cloudPronto = false;
+const daScrivere = new Set(), daEliminare = new Set();
+let scrivendo = false, timerCloud = null;
+function stato(msg) { $('sync').textContent = msg; }
+
+function T() { return S.tornei[S.corrente]; }
+function salva(t = T()) {
+  if (!t) return;
+  t.aggiornato = Date.now();
+  salvaLocale();
+  if (!t.esempio) { daScrivere.add(t.id); pianificaCloud(); }
+}
+function pianificaCloud() {
+  if (!db || !cloudPronto) return;
+  clearTimeout(timerCloud);
+  stato('Salvataggio…');
+  timerCloud = setTimeout(scriviCloud, 700);
+}
+async function scriviCloud() {
+  if (scrivendo || !db) return;
+  scrivendo = true;
+  try {
+    for (const id of [...daEliminare]) { await db.doc(`data/users/${utente}/${id}`).delete(); daEliminare.delete(id); }
+    for (const id of [...daScrivere]) {
+      daScrivere.delete(id);
+      const t = S.tornei[id];
+      if (!t || t.esempio) continue;
+      await db.doc(`data/users/${utente}/${id}`).set({ json: JSON.stringify(t), aggiornato: t.aggiornato });
+    }
+    stato('Salvato nel tuo account Claude e su questo dispositivo');
+  } catch (e) {
+    stato('Salvato su questo dispositivo (cloud non raggiungibile, riprovo alla prossima modifica)');
+  }
+  scrivendo = false;
+  if (daScrivere.size || daEliminare.size) pianificaCloud();
+}
+async function avviaCloud() {
+  try {
+    if (!window.claude?.use) return;
+    const [u, d] = await Promise.all([claude.use('user'), claude.use('db')]);
+    if (!u || !d) return;
+    utente = await u.id();
+    if (!utente) return;
+    db = d;
+    stato('Sincronizzazione…');
+    const snap = await Promise.race([db.collection(`data/users/${utente}`).get(), new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 10000))]);
+    let arrivati = 0;
+    for (const doc of snap.docs || []) {
+      let t; try { t = JSON.parse(doc.data().json); } catch (e) { continue; }
+      if (!t || !t.id) continue;
+      const loc = S.tornei[t.id];
+      if (!loc || (t.aggiornato || 0) > (loc.aggiornato || 0)) { S.tornei[t.id] = t; arrivati++; }
+      else if ((loc.aggiornato || 0) > (t.aggiornato || 0)) daScrivere.add(t.id);
+    }
+    const remoti = new Set((snap.docs || []).map(d => { try { return JSON.parse(d.data().json).id; } catch (e) { return null; } }));
+    for (const id in S.tornei) if (!S.tornei[id].esempio && !remoti.has(id)) daScrivere.add(id);
+    if (arrivati && T()?.esempio) {
+      const recente = Object.values(S.tornei).filter(t => !t.esempio).sort((a, b) => (b.aggiornato || 0) - (a.aggiornato || 0))[0];
+      if (recente) S.corrente = recente.id;
+    }
+    cloudPronto = true;
+    salvaLocale();
+    stato('Salvato nel tuo account Claude e su questo dispositivo');
+    if (daScrivere.size) pianificaCloud();
+    if (arrivati) renderTutto();
+  } catch (e) {
+    stato('Salvato su questo dispositivo');
+  }
+}
+
+/* ---------- Finestre di dialogo ---------- */
+function chiedi(titolo, html, bottoni) {
+  return new Promise(res => {
+    const d = $('dlg');
+    $('dlgT').textContent = titolo;
+    $('dlgB').innerHTML = html;
+    $('dlgA').innerHTML = bottoni.map((b, i) => `<button value="${i}" class="${b.cls || ''}">${esc(b.t)}</button>`).join('');
+    d.onclose = () => res(d.returnValue === '' ? null : +d.returnValue);
+    d.returnValue = '';
+    d.showModal();
+  });
+}
+const avvisa = (titolo, testo) => chiedi(titolo, `<p>${esc(testo)}</p>`, [{ t: 'OK', cls: 'pri' }]);
+
+/* ---------- Utilità torneo ---------- */
+const nomeDi = (t, id) => t.atleti.find(a => a.id === id)?.nome ?? '—';
+function usato(t, id) { return t.turni.some(r => r.bye === id || (r.assenti || []).includes(id) || r.abbinamenti.some(m => m.a === id || m.b === id)); }
+
+/* ---------- Render ---------- */
+function renderTesta() {
+  const t = T();
+  $('titolo').textContent = t.nome || 'Torneo';
+  const attivi = t.atleti.filter(a => a.stato !== 'ritirato').length;
+  const data = t.data ? new Date(t.data + 'T12:00').toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
+  $('meta').textContent = [data, `Turno ${t.turni.length} di ${t.cfg.turni}`, `${attivi} atleti`, `${t.cfg.tavoli} tavoli`, `al meglio di ${t.cfg.bestOf} set`].filter(Boolean).join(' · ');
+  const lista = Object.values(S.tornei).sort((a, b) => (b.aggiornato || 0) - (a.aggiornato || 0));
+  $('selTorneo').innerHTML = lista.map(x => `<option value="${esc(x.id)}" ${x.id === t.id ? 'selected' : ''}>${esc(x.nome || 'Torneo')}</option>`).join('');
+  $('notaEsempio').hidden = !t.esempio;
+}
+
+function renderTurni() {
+  const t = T(), el = $('v-turni');
+  const n = t.turni.length;
+  if (turnoVisto === null || turnoVisto > n || turnoVisto < 1) turnoVisto = n;
+  const ultimoCompleto = n === 0 || Engine.turnoCompleto(t.turni[n - 1]);
+  const assentiProssimo = t.atleti.filter(a => a.stato !== 'ritirato' && a.assente);
+  const finito = n >= t.cfg.turni;
+  const puoGenerare = ultimoCompleto && !finito && t.atleti.filter(a => a.stato !== 'ritirato' && !a.assente).length >= 2;
+  let azioni = '';
+  if (!finito) {
+    azioni = `<button class="pri" data-act="genera" ${puoGenerare ? '' : 'disabled'}>Genera turno ${n + 1}</button>`;
+    if (!ultimoCompleto) azioni += `<span class="note">Inserisci tutti i risultati del turno ${n} per generare il successivo.</span>`;
+    else if (assentiProssimo.length) azioni += `<span class="note">Assenti nel prossimo turno: ${assentiProssimo.map(a => esc(a.nome)).join(', ')}</span>`;
+  } else azioni = `<span class="note"><b>Torneo concluso</b> dopo ${n} turni. Per giocarne altri aumenta il numero di turni nelle impostazioni.</span>`;
+  if (n) azioni += `<button data-act="annulla" style="margin-left:auto">Annulla ultimo turno</button>`;
+
+  if (!n) {
+    el.innerHTML = `<h2 class="head2" style="margin-top:0">Nessun turno ancora</h2>
+      <p class="sub">${t.atleti.length} atleti iscritti. Controlla l'elenco atleti e le regole, poi genera il primo turno: l'ordine di partenza segue il ranking FITeT.</p>
+      <div class="row">${azioni}</div>`;
+    return;
+  }
+  const chips = t.turni.map((r, i) => `<button data-act="vedi" data-n="${i + 1}" aria-pressed="${i + 1 === turnoVisto}" class="${Engine.turnoCompleto(r) ? 'fatto' : 'attesa'}">T${i + 1}</button>`).join('');
+  const r = t.turni[turnoVisto - 1];
+  const st = Engine.calcola(t, turnoVisto - 1);
+  const seed = Engine.seedIndex(t);
+  const need = Math.ceil(t.cfg.bestOf / 2);
+  const fatti = r.abbinamenti.filter(m => m.ris).length;
+  const opz = (v, sel) => `<option value="${v}" ${sel ? 'selected' : ''}>${v === '' ? '–' : v}</option>`;
+  const carte = r.abbinamenti.map(m => {
+    const e = Engine.esito(m, t.cfg);
+    const tipo = m.ris?.tipo || 'normale';
+    const wo = tipo !== 'normale';
+    const setOpz = side => ['', ...Array.from({ length: need + 1 }, (_, i) => i)].map(v => opz(v, m.ris && !wo && v !== '' && m.ris[side] === v)).join('');
+    const gioc = (id, lato) => `<div class="pl ${lato} ${e && e.vincitore === lato ? 'w' : ''}"><span class="nm">${esc(nomeDi(t, id))}</span><small>#${(seed[id] ?? 0) + 1} · ${fmt(st[id]?.punti ?? 0)} pt</small></div>`;
+    return `<article class="m ${m.ris ? 'ok' : ''}" data-m="${esc(m.id)}">
+      <div class="mh"><b>Tavolo ${m.tavolo}</b><span>${m.batteria > 1 ? `batteria ${m.batteria}` : (r.abbinamenti.length > t.cfg.tavoli ? 'batteria 1' : '')}${m.ripetuto ? ' · incontro ripetuto' : ''}</span></div>
+      <div class="tbl">${gioc(m.a, 'a')}<i class="net"></i>${gioc(m.b, 'b')}</div>
+      <div class="rs">
+        <select id="sa-${esc(m.id)}" data-side="sa" aria-label="Set vinti da ${esc(nomeDi(t, m.a))}" ${wo ? 'disabled' : ''}>${setOpz('sa')}</select>
+        <span>–</span>
+        <select id="sb-${esc(m.id)}" data-side="sb" aria-label="Set vinti da ${esc(nomeDi(t, m.b))}" ${wo ? 'disabled' : ''}>${setOpz('sb')}</select>
+        <select id="tp-${esc(m.id)}" class="tp" data-side="tipo" aria-label="Tipo di risultato">
+          ${[['normale', 'Partita giocata'], ['wo_b', `Forfait di ${nomeDi(t, m.b)}`], ['wo_a', `Forfait di ${nomeDi(t, m.a)}`], ['wo_2', 'Assenti entrambi']].map(([v, l]) => `<option value="${v}" ${tipo === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}
+        </select>
+        ${m.ris ? `<button data-act="cancella" title="Cancella risultato" aria-label="Cancella risultato">✕</button>` : ''}
+      </div>
+      ${wo ? '' : `<div class="pz">
+        <button type="button" class="lnk" data-act="parz" aria-expanded="${aperti.has(m.id)}">${m.ris?.parziali ? `Set: <span class="pzs">${m.ris.parziali.map(s => s.join('-')).join(', ')}</span>` : (aperti.has(m.id) ? 'Nascondi punteggi dei set' : 'Aggiungi punteggi dei set')}</button>
+        ${aperti.has(m.id) ? `<div class="pzg">${Array.from({ length: t.cfg.bestOf }, (_, i) => { const v = (bozze[m.id] || m.ris?.parziali || [])[i] || ['', '']; return `<div><span>${i + 1}°</span><input id="pa-${esc(m.id)}-${i}" data-pz="0" data-i="${i}" type="number" inputmode="numeric" min="0" value="${esc(v[0])}" aria-label="Set ${i + 1}, punti di ${esc(nomeDi(t, m.a))}"><span style="width:auto">–</span><input id="pb-${esc(m.id)}-${i}" data-pz="1" data-i="${i}" type="number" inputmode="numeric" min="0" value="${esc(v[1])}" aria-label="Set ${i + 1}, punti di ${esc(nomeDi(t, m.b))}"></div>`; }).join('')}</div>` : ''}
+      </div>`}
+      <p class="err" id="err-${esc(m.id)}"></p>
+    </article>`;
+  }).join('');
+  const bye = r.bye ? `<div class="byec"><b>Bye</b><span>${esc(nomeDi(t, r.bye))} riposa e prende ${fmt(t.cfg.pBye)} pt</span></div>` : '';
+  const ass = (r.assenti || []).length ? `<div class="byec"><b>Assenti</b><span>${r.assenti.map(id => esc(nomeDi(t, id))).join(', ')}</span></div>` : '';
+  const batterie = Math.max(...r.abbinamenti.map(m => m.batteria), 1);
+  el.innerHTML = `<div class="chips" role="group" aria-label="Turni">${chips}</div>
+    <h2 class="head2">Turno ${turnoVisto} di ${t.cfg.turni}</h2>
+    <p class="sub">${fatti} di ${r.abbinamenti.length} risultati inseriti${batterie > 1 ? ` · ${batterie} batterie su ${t.cfg.tavoli} tavoli` : ''}${turnoVisto < n ? ' · modificare un risultato qui aggiorna la classifica ma non gli accoppiamenti già fatti' : ''}</p>
+    ${r.avvisi?.length ? `<div class="warn">${r.avvisi.map(esc).join('<br>')}</div>` : ''}
+    <div class="grid">${carte}${bye}${ass}</div>
+    <div class="row" style="margin-top:12px"><button data-act="tavoli">Riassegna i tavoli di questo turno</button></div>
+    <div class="bar row">${azioni}</div>`;
+}
+
+function renderClassifica() {
+  const t = T(), el = $('v-classifica');
+  const n = t.turni.length;
+  const fino = el.dataset.fino ? Math.min(+el.dataset.fino, n) : n;
+  const cl = Engine.classifica(t, fino);
+  const crit = t.cfg.spareggi.filter(c => Engine.SPAREGGI[c]);
+  const seed = Engine.seedIndex(t);
+  const posDi = {}; cl.forEach(c => { posDi[c.id] = c.pos; });
+  const atl = Object.fromEntries(t.atleti.map(a => [a.id, a]));
+  const cella = s => {
+    if (!s) return '';
+    if (s.tipo === 'bye') return `<span class="cx">bye</span>`;
+    if (s.tipo === 'assente') return `<span class="cx">ass.</span>`;
+    if (s.tipo === 'attesa') return `<span class="cx">#${seed[s.avv] + 1} …</span>`;
+    if (s.tipo === 'wo2') return `<span class="cx">#${seed[s.avv] + 1} f/f</span>`;
+    return `<span class="cx ${s.tipo}" title="${s.tipo === 'V' ? 'Vinta' : 'Persa'} contro ${esc(nomeDi(t, s.avv))}${s.parziali ? ` (${esc(s.parziali)})` : ''}">${s.tipo} #${seed[s.avv] + 1} ${s.wo ? 'forfait' : s.set}</span>`;
+  };
+  const opzFino = Array.from({ length: n }, (_, i) => `<option value="${i + 1}" ${i + 1 === fino ? 'selected' : ''}>dopo il turno ${i + 1}</option>`).join('');
+  const testa = `<tr><th class="n">Pos</th><th>Atleta</th><th class="n">#</th><th class="n">Ranking</th><th class="n">Punti</th>${crit.map(c => `<th class="n" title="${esc(Engine.SPAREGGI[c])}">${esc(Engine.SIGLE[c])}</th>`).join('')}<th class="n">V-P</th><th class="n">Set</th>${Array.from({ length: fino }, (_, i) => `<th>T${i + 1}</th>`).join('')}</tr>`;
+  const righe = cl.map(c => {
+    const a = atl[c.id];
+    return `<tr class="${a.stato === 'ritirato' ? 'rit' : ''}"><td class="n pos">${c.pos}</td><td><b>${esc(a.nome)}</b>${a.stato === 'ritirato' ? ' (ritirato)' : ''}<span class="soc">${esc(a.societa || '')}</span></td>
+      <td class="n">${c.seed}</td><td class="n">${Engine.haRanking(a) ? esc(a.ranking) : '—'}</td><td class="n pt">${fmt(c.punti)}</td>
+      ${(c.spareggi || []).map(v => `<td class="n">${fmt(v)}</td>`).join('')}<td class="n">${c.vittorie}-${c.sconfitte}</td><td class="n">${c.setV}-${c.setP}</td>
+      ${Array.from({ length: fino }, (_, i) => `<td>${cella(c.storia.find(s => s.turno === i + 1))}</td>`).join('')}</tr>`;
+  }).join('');
+  const testaPodio = cl.slice(0, 3).map(c => esc(atl[c.id].nome));
+  el.innerHTML = `<div class="row sp">
+      <div><h2 class="head2" style="margin-top:0">${n ? `${testaPodio[0]} in testa con ${fmt(cl[0].punti)} punti` : 'Classifica'}</h2>
+      <p class="sub">${n ? `Seguono ${testaPodio.slice(1).join(' e ')}. Spareggi nell'ordine: ${crit.map(c => Engine.SPAREGGI[c]).join(', ') || 'nessuno'}, poi ranking iniziale.` : 'La classifica si riempie dopo il primo turno.'}</p></div>
+      <div class="row">${n ? `<select id="selFino" aria-label="Classifica dopo il turno">${opzFino}</select>` : ''}<button data-act="csv">Scarica CSV</button><button data-act="copia">Copia</button></div>
+    </div>
+    <div class="scroll"><table class="cl" id="tabClassifica"><thead>${testa}</thead><tbody>${righe}</tbody></table></div>
+    ${crit.some(c => c === 'diffpunti' || c === 'puntifatti') && cl.some(c => c.senzaParziali) ? `<p class="note"><b>Attenzione:</b> ${cl.reduce((t, c) => t + c.senzaParziali, 0) / 2} partite non hanno i punteggi dei set, quindi non entrano nella differenza punti. I forfait contano come ${t.cfg.puntiSet || 11}-0 in ogni set.</p>` : ''}
+    <p class="note">Nelle colonne dei turni: V o P, numero di partenza dell'avversario (#) e set. Bu = Buchholz (somma dei punti degli avversari incontrati), SD = vittorie negli scontri diretti tra i pari punti, SB = Sonneborn-Berger. Bye e forfait non entrano nel Buchholz. Passa il mouse su un risultato per vedere i punteggi dei set.</p>`;
+}
+
+function renderAtleti() {
+  const t = T();
+  const seed = Engine.seedIndex(t);
+  const ordine = [...t.atleti].sort((a, b) => seed[a.id] - seed[b.id]);
+  const senza = t.atleti.filter(a => !Engine.haRanking(a)).length;
+  if (!t.atleti.length) { $('listaAtleti').innerHTML = `<div class="empty">Nessun atleta iscritto. Aggiungili qui sopra, uno alla volta o incollando un elenco.</div>`; return; }
+  $('listaAtleti').innerHTML = `<div class="row sp"><h2 class="head2" style="margin:0">${t.atleti.length} iscritti</h2><div class="row"><span class="note">${t.atleti.length - senza} con ranking FITeT, ${senza} senza</span><button data-act="aggFitet">Aggiorna punti e società da FITeT</button></div></div>
+    <p class="sub">Ordinati per testa di serie. Togli la spunta “Presente” a chi salta il prossimo turno; “Ritirato” lo esclude dagli accoppiamenti successivi.</p>
+    <div class="scroll"><table class="at stack"><thead><tr><th class="n">#</th><th>Nome</th><th>Società</th><th>Ranking</th><th>Stato</th><th>Presente</th><th></th></tr></thead><tbody>
+    ${ordine.map(a => `<tr data-a="${esc(a.id)}"><td class="n"><b>${seed[a.id] + 1}</b></td>
+      <td><input id="n-${esc(a.id)}" data-f="nome" value="${esc(a.nome)}" aria-label="Nome"></td>
+      <td><input id="s-${esc(a.id)}" data-f="societa" value="${esc(a.societa || '')}" aria-label="Società"></td>
+      <td><input id="r-${esc(a.id)}" class="rk" data-f="ranking" type="number" value="${Engine.haRanking(a) ? esc(a.ranking) : ''}" placeholder="—" aria-label="Ranking FITeT"></td>
+      <td><select id="st-${esc(a.id)}" data-f="stato" aria-label="Stato"><option value="attivo">Attivo</option><option value="ritirato" ${a.stato === 'ritirato' ? 'selected' : ''}>Ritirato</option></select></td>
+      <td><label class="check"><input id="p-${esc(a.id)}" type="checkbox" data-f="presente" ${a.assente ? '' : 'checked'} ${a.stato === 'ritirato' ? 'disabled' : ''}> <span>prossimo turno</span></label></td>
+      <td>${usato(t, a.id) ? '' : `<button class="del" data-act="togli">Elimina</button>`}</td></tr>`).join('')}
+    </tbody></table></div>`;
+}
+
+function renderImpostazioni() {
+  const t = T(), c = t.cfg;
+  $('cNome').value = t.nome || ''; $('cData').value = t.data || '';
+  $('cTurni').value = c.turni; $('cTavoli').value = c.tavoli; $('cBestOf').value = c.bestOf; $('cSetPunti').value = c.puntiSet || 11;
+  $('cPV').value = c.pV; $('cPS').value = c.pS; $('cPSet').value = c.pSet; $('cPBye').value = c.pBye; $('cPF').value = c.pForfait;
+  $('cRank').value = c.rankingOrdine;
+  const opz = '<option value="">— nessuno —</option>' + Object.entries(Engine.SPAREGGI).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
+  for (let i = 0; i < 4; i++) { const s = $('cSp' + i); s.innerHTML = opz; s.value = c.spareggi[i] || ''; }
+  const N = t.atleti.filter(a => a.stato !== 'ritirato').length;
+  $('consiglioTurni').textContent = N > 1 ? `Con ${N} atleti servono almeno ${Math.ceil(Math.log2(N))} turni per avere un solo vincitore a punteggio pieno; il massimo senza ripetere incontri è ${N - 1}. Con ${c.tavoli} tavoli si giocano ${Math.min(c.tavoli, Math.floor(N / 2))} partite alla volta${Math.floor(N / 2) > c.tavoli ? `, quindi ${Math.ceil(Math.floor(N / 2) / c.tavoli)} batterie per turno` : ''}.` : '';
+}
+
+function renderTutto() {
+  if (!T()) { S.corrente = Object.keys(S.tornei)[0]; }
+  renderTesta();
+  document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === vista)));
+  for (const v of ['turni', 'classifica', 'atleti', 'impostazioni']) $('v-' + v).hidden = v !== vista;
+  if (vista === 'turni') renderTurni();
+  if (vista === 'classifica') renderClassifica();
+  if (vista === 'atleti') renderAtleti();
+  if (vista === 'impostazioni') renderImpostazioni();
+}
+
+/* ---------- Azioni ---------- */
+async function genera(consentiRipetizioni = false) {
+  const t = T();
+  const assenti = t.atleti.filter(a => a.stato !== 'ritirato' && a.assente).map(a => a.id);
+  const res = Engine.accoppia(t, { assenti, consentiRipetizioni });
+  if (res.errore) {
+    if (res.servonoRipetizioni) {
+      const ok = await chiedi('Scontri ripetuti inevitabili', `<p>${esc(res.errore)} Succede quando restano pochi avversari nuovi (con N atleti al massimo N-1 turni).</p><p>Vuoi generare comunque il turno permettendo il minor numero possibile di ripetizioni?</p>`, [{ t: 'Annulla' }, { t: 'Genera con ripetizioni', cls: 'pri' }]);
+      if (ok === 1) return genera(true);
+      return;
+    }
+    return avvisa('Impossibile generare il turno', res.errore);
+  }
+  if (res.avvisi.length) res.turno.avvisi = res.avvisi;
+  t.turni.push(res.turno);
+  t.atleti.forEach(a => { delete a.assente; });
+  turnoVisto = t.turni.length;
+  salva(); renderTutto();
+}
+
+function salvaRisultato(card) {
+  const t = T();
+  const m = t.turni[turnoVisto - 1].abbinamenti.find(x => x.id === card.dataset.m);
+  const tipo = card.querySelector('[data-side=tipo]').value;
+  const err = card.querySelector('.err');
+  err.textContent = '';
+  if (tipo !== 'normale') { m.ris = { tipo }; salva(); renderTurni(); return; }
+  const va = card.querySelector('[data-side=sa]').value, vb = card.querySelector('[data-side=sb]').value;
+  if (m.ris && m.ris.tipo !== 'normale') { m.ris = null; salva(); renderTurni(); return; }
+  if (va === '' || vb === '') { if (m.ris) { m.ris = null; salva(); renderTurni(); } return; }
+  const e = Engine.erroreRisultato(+va, +vb, t.cfg.bestOf);
+  if (e) { err.textContent = e; if (m.ris) { m.ris = null; salva(); } return; }
+  const pz = m.ris?.parziali && m.ris.sa === +va && m.ris.sb === +vb ? m.ris.parziali : null;
+  m.ris = { tipo: 'normale', sa: +va, sb: +vb, ...(pz ? { parziali: pz } : {}) };
+  salva(); renderTurni();
+  renderTesta();
+}
+
+function salvaParziali(card) {
+  const t = T(), id = card.dataset.m;
+  const m = t.turni[turnoVisto - 1].abbinamenti.find(x => x.id === id);
+  const err = card.querySelector('.err');
+  const arr = Array.from({ length: t.cfg.bestOf }, (_, i) => [0, 1].map(k => { const v = card.querySelector(`[data-pz="${k}"][data-i="${i}"]`)?.value ?? ''; return v === '' ? '' : +v; }));
+  while (arr.length && arr[arr.length - 1][0] === '' && arr[arr.length - 1][1] === '') arr.pop();
+  bozze[id] = arr;
+  err.textContent = '';
+  if (!arr.length) { delete bozze[id]; if (m.ris?.parziali) { delete m.ris.parziali; salva(); renderTurni(); } return; }
+  if (arr.some(s => (s[0] === '') !== (s[1] === ''))) return; // set a metà: si aspetta l'altro punteggio
+  const r = Engine.analizzaParziali(arr, t.cfg.bestOf, t.cfg.puntiSet || 11);
+  if (r.errore) { err.textContent = r.errore; return; }
+  if (!r.finita) { err.textContent = `${r.sa}-${r.sb} nei set inseriti: la partita non è ancora finita.`; err.style.color = 'var(--mut)'; return; }
+  err.style.color = '';
+  m.ris = { tipo: 'normale', sa: r.sa, sb: r.sb, parziali: r.set };
+  delete bozze[id]; aperti.delete(id);
+  salva(); renderTurni(); renderTesta();
+}
+
+function aggiungiAtleta(nome, societa, ranking, extra = {}) {
+  nome = String(nome || '').trim();
+  if (!nome) return false;
+  const r = String(ranking ?? '').trim().replace(',', '.');
+  T().atleti.push({ id: uid(), nome, societa: String(societa || '').trim(), ranking: r === '' || isNaN(+r) ? null : +r, stato: 'attivo', ...extra });
+  return true;
+}
+
+/* ---------- Classifica FITeT (istantanea incorporata) ---------- */
+const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/['’`]/g, '').replace(/[^A-Z0-9]+/g, ' ').trim();
+const titolo = s => String(s).toLowerCase().replace(/(^|[\s'-])([a-zà-ü])/g, (m, a, b) => a + b.toUpperCase());
+const FIT = FITET.righe.split('\n').map(r => {
+  const [sp, id, nome, nato, sett, cat, punti, soc] = r.split('|');
+  return { sesso: sp[0], pos: +sp.slice(1), fid: +id, nome, nato, sett, cat, punti: +punti, soc: FITET.socs[+soc] || '', k: norm(nome) };
+});
+const FIT_ID = new Map(FIT.map(f => [f.fid, f]));
+function cercaFitet(q) {
+  const tok = norm(q).split(' ').filter(Boolean);
+  if (!tok.length || norm(q).length < 2) return [];
+  return FIT.filter(f => { const w = f.k.split(' '); return tok.every(t => w.some(x => x.startsWith(t))); }).slice(0, 12);
+}
+function trovaPerNome(nome) {
+  const k = norm(nome); if (!k) return null;
+  const inv = k.split(' ').reverse().join(' ');
+  const m = FIT.filter(f => f.k === k || f.k === inv || f.k.split(' ').sort().join(' ') === k.split(' ').sort().join(' '));
+  return m.length === 1 ? m[0] : null;
+}
+const datiFitet = f => ({ nome: titolo(f.nome), societa: f.soc, ranking: f.punti, fitetId: f.fid });
+const fmtPunti = x => x.toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+let fSel = -1, fLista = [];
+function renderRicerca() {
+  const q = $('fCerca').value, ul = $('fRis');
+  fLista = cercaFitet(q);
+  if (norm(q).length < 2) { ul.hidden = true; ul.innerHTML = ''; return; }
+  const gia = new Set(T().atleti.map(a => a.fitetId).filter(Boolean));
+  ul.hidden = false;
+  if (!fLista.length) { ul.innerHTML = `<li class="vuoto">Nessun atleta trovato. Se non ha ranking FITeT o non è nell'elenco, inseriscilo a mano qui sotto.</li>`; return; }
+  ul.innerHTML = fLista.map((f, i) => `<li role="option" data-i="${i}" class="${gia.has(f.fid) ? 'gia' : ''}" aria-selected="${i === fSel}">
+      <b>${esc(titolo(f.nome))}</b>
+      <span class="pt">${fmtPunti(f.punti)}<small>${f.cat}ª cat · pos. ${f.pos} ${f.sesso === 'F' ? 'F' : 'M'}</small></span>
+      <small>${esc(f.nato)} · ${esc(f.soc || 'società non indicata')}${gia.has(f.fid) ? ' · già iscritto' : ''}</small></li>`).join('');
+}
+function scegliFitet(i) {
+  const f = fLista[i]; if (!f) return;
+  if (T().atleti.some(a => a.fitetId === f.fid)) return;
+  const d = datiFitet(f);
+  aggiungiAtleta(d.nome, d.societa, d.ranking, { fitetId: d.fitetId });
+  $('fCerca').value = ''; fSel = -1; renderRicerca();
+  salva(); renderAtleti(); renderTesta(); $('fCerca').focus();
+}
+
+async function scarica(nomeFile, dati, tipo) {
+  try {
+    const d = window.claude?.use ? await claude.use('downloads') : null;
+    if (d) { await d.save({ filename: nomeFile, data: dati }); return; }
+  } catch (e) { if (e?.code === 'declined') return; }
+  try { await navigator.clipboard.writeText(dati); avvisa('Copiato negli appunti', `Il download non è disponibile qui: il ${tipo} è stato copiato negli appunti. Incollalo in un file di testo e salvalo come ${nomeFile}.`); }
+  catch (e) { avvisa('Esportazione non riuscita', 'Né il download né la copia negli appunti sono disponibili in questa vista.'); }
+}
+
+function csvClassifica() {
+  const t = T(), cl = Engine.classifica(t), crit = t.cfg.spareggi.filter(c => Engine.SPAREGGI[c]);
+  const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const atl = Object.fromEntries(t.atleti.map(a => [a.id, a]));
+  const righe = [['Pos', 'Atleta', 'Società', 'Ranking FITeT', 'Punti', ...crit.map(c => Engine.SPAREGGI[c]), 'Vittorie', 'Sconfitte', 'Set vinti', 'Set persi', 'Punti fatti', 'Punti subiti'].map(q).join(';')];
+  for (const c of cl) righe.push([c.pos, atl[c.id].nome, atl[c.id].societa, Engine.haRanking(atl[c.id]) ? atl[c.id].ranking : '', fmt(c.punti), ...(c.spareggi || []).map(fmt), c.vittorie, c.sconfitte, c.setV, c.setP, c.pf, c.ps].map(q).join(';'));
+  return righe.join('\n');
+}
+
+/* ---------- Eventi ---------- */
+document.querySelector('nav').addEventListener('click', e => {
+  const b = e.target.closest('[data-tab]'); if (!b) return;
+  vista = b.dataset.tab; renderTutto();
+});
+
+$('v-turni').addEventListener('click', async e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const t = T(), act = b.dataset.act;
+  if (act === 'vedi') { turnoVisto = +b.dataset.n; renderTurni(); }
+  if (act === 'genera') genera();
+  if (act === 'annulla') {
+    const k = t.turni.length, conRis = t.turni[k - 1].abbinamenti.filter(m => m.ris).length;
+    const ok = await chiedi(`Annullare il turno ${k}?`, `<p>Gli accoppiamenti del turno ${k}${conRis ? ` e i ${conRis} risultati già inseriti` : ''} verranno cancellati. Potrai rigenerarlo subito dopo.</p>`, [{ t: 'Tieni il turno' }, { t: 'Annulla turno', cls: 'pri' }]);
+    if (ok === 1) { t.turni.pop(); turnoVisto = t.turni.length; salva(); renderTutto(); }
+  }
+  if (act === 'cancella') { const card = b.closest('[data-m]'); const m = t.turni[turnoVisto - 1].abbinamenti.find(x => x.id === card.dataset.m); m.ris = null; delete bozze[m.id]; salva(); renderTurni(); }
+  if (act === 'parz') {
+    const id = b.closest('[data-m]').dataset.m;
+    if (aperti.has(id)) aperti.delete(id); else aperti.add(id);
+    renderTurni();
+    if (aperti.has(id)) document.getElementById(`pa-${id}-0`)?.focus();
+  }
+  if (act === 'tavoli') {
+    const tav = Math.max(1, t.cfg.tavoli | 0);
+    t.turni[turnoVisto - 1].abbinamenti.forEach((m, k) => { m.tavolo = (k % tav) + 1; m.batteria = Math.floor(k / tav) + 1; });
+    salva(); renderTurni();
+  }
+});
+$('v-turni').addEventListener('change', e => {
+  const card = e.target.closest('[data-m]'); if (!card) return;
+  if (e.target.dataset.pz !== undefined) salvaParziali(card); else salvaRisultato(card);
+});
+
+$('v-classifica').addEventListener('change', e => {
+  if (e.target.id === 'selFino') { $('v-classifica').dataset.fino = e.target.value; renderClassifica(); }
+});
+$('v-classifica').addEventListener('click', async e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  if (b.dataset.act === 'csv') scarica(`classifica-${(T().nome || 'torneo').replace(/[^\w-]+/g, '_')}.csv`, '\ufeff' + csvClassifica(), 'CSV');
+  if (b.dataset.act === 'copia') {
+    try { await navigator.clipboard.writeText(csvClassifica().replace(/;/g, '\t').replace(/"/g, '')); b.textContent = 'Copiata'; setTimeout(() => { b.textContent = 'Copia'; }, 1500); }
+    catch (err) { avvisa('Copia non riuscita', 'Gli appunti non sono disponibili in questa vista.'); }
+  }
+});
+
+$('formAtleta').addEventListener('submit', e => {
+  e.preventDefault();
+  if (aggiungiAtleta($('aNome').value, $('aSoc').value, $('aRank').value)) {
+    $('aNome').value = ''; $('aRank').value = '';
+    salva(); renderAtleti(); renderTesta(); $('aNome').focus();
+  }
+});
+$('btnElenco').addEventListener('click', () => {
+  let k = 0, trovati = 0;
+  for (const riga of $('elenco').value.split(/\r?\n/)) {
+    const p = riga.split(/;|\t/);
+    const f = (!p[2] || !String(p[2]).trim()) ? trovaPerNome(p[0]) : null;
+    if (f && T().atleti.some(a => a.fitetId === f.fid)) continue;
+    const ok = f ? aggiungiAtleta(titolo(f.nome), (p[1] || '').trim() || f.soc, f.punti, { fitetId: f.fid }) : aggiungiAtleta(p[0], p[1], p[2]);
+    if (ok) { k++; if (f) trovati++; }
+  }
+  if (k) { $('elenco').value = ''; salva(); renderAtleti(); renderTesta(); }
+  avvisa('Elenco importato', `${k} atleti aggiunti, di cui ${trovati} trovati nella classifica FITeT con punti e società.`);
+});
+$('fNota').textContent = `Classifica FITeT al ${FITET.data}: ${FIT.length} atleti tesserati in ${FITET.zona}, con punti e società. Clicca un nome per iscriverlo.`;
+$('fCerca').addEventListener('input', () => { fSel = -1; renderRicerca(); });
+$('fCerca').addEventListener('keydown', e => {
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (!fLista.length) return; fSel = (fSel + (e.key === 'ArrowDown' ? 1 : -1) + fLista.length) % fLista.length; renderRicerca(); }
+  if (e.key === 'Enter') { e.preventDefault(); scegliFitet(fSel >= 0 ? fSel : (fLista.length === 1 ? 0 : -1)); }
+  if (e.key === 'Escape') { $('fCerca').value = ''; renderRicerca(); }
+});
+$('fRis').addEventListener('click', e => { const li = e.target.closest('[data-i]'); if (li) scegliFitet(+li.dataset.i); });
+$('listaAtleti').addEventListener('change', e => {
+  const tr = e.target.closest('[data-a]'); if (!tr) return;
+  const a = T().atleti.find(x => x.id === tr.dataset.a), f = e.target.dataset.f;
+  if (f === 'nome') { if (e.target.value.trim()) a.nome = e.target.value.trim(); }
+  if (f === 'societa') a.societa = e.target.value.trim();
+  if (f === 'ranking') { const v = e.target.value.trim(); a.ranking = v === '' ? null : +v; }
+  if (f === 'stato') { a.stato = e.target.value; if (a.stato === 'ritirato') delete a.assente; }
+  if (f === 'presente') { if (e.target.checked) delete a.assente; else a.assente = true; }
+  salva(); renderTesta();
+  if (f === 'ranking' || f === 'stato') renderAtleti();
+});
+$('listaAtleti').addEventListener('click', async e => {
+  if (e.target.closest('[data-act=aggFitet]')) {
+    let agg = 0, coll = 0;
+    for (const a of T().atleti) {
+      const f = a.fitetId ? FIT_ID.get(a.fitetId) : trovaPerNome(a.nome);
+      if (!f) continue;
+      if (!a.fitetId) coll++;
+      a.fitetId = f.fid;
+      if (a.ranking !== f.punti || a.societa !== f.soc) { a.ranking = f.punti; if (f.soc) a.societa = f.soc; agg++; }
+    }
+    salva(); renderAtleti(); renderTesta();
+    const tot = T().atleti.filter(a => a.fitetId).length;
+    avvisa('Dati FITeT aggiornati', `${tot} atleti collegati alla classifica FITeT del ${FITET.data} (${coll} trovati ora per nome), ${agg} con punti o società cambiati. Chi non è stato trovato resta com'era.`);
+    return;
+  }
+  const b = e.target.closest('[data-act=togli]'); if (!b) return;
+  const t = T(), id = b.closest('[data-a]').dataset.a;
+  const ok = await chiedi('Eliminare l\'atleta?', `<p>${esc(nomeDi(t, id))} verrà tolto dall'elenco.</p>`, [{ t: 'No' }, { t: 'Elimina', cls: 'pri' }]);
+  if (ok === 1) { t.atleti = t.atleti.filter(a => a.id !== id); salva(); renderAtleti(); renderTesta(); }
+});
+
+const campiCfg = { cTurni: ['turni', 1], cTavoli: ['tavoli', 1], cBestOf: ['bestOf', 1], cSetPunti: ['puntiSet', 1], cPV: ['pV'], cPS: ['pS'], cPSet: ['pSet'], cPBye: ['pBye'], cPF: ['pForfait'] };
+$('v-impostazioni').addEventListener('change', e => {
+  const t = T(), id = e.target.id, c = t.cfg;
+  if (id === 'cNome') t.nome = e.target.value.trim() || 'Torneo';
+  if (id === 'cData') t.data = e.target.value;
+  if (campiCfg[id]) {
+    const [k, min] = campiCfg[id];
+    let v = parseFloat(String(e.target.value).replace(',', '.'));
+    if (isNaN(v)) v = Engine.cfgDefault()[k];
+    if (min) v = Math.max(min, Math.round(v));
+    if (k === 'bestOf' && t.turni.some(r => r.abbinamenti.some(m => m.ris?.tipo === 'normale'))) {
+      avvisa('Formato cambiato', 'Ci sono già risultati inseriti col formato precedente: restano validi così come sono, il nuovo formato vale per i risultati che inserirai.');
+    }
+    c[k] = v;
+  }
+  if (id === 'cRank') c.rankingOrdine = e.target.value;
+  if (e.target.classList.contains('sp')) c.spareggi = [0, 1, 2, 3].map(i => $('cSp' + i).value).filter(Boolean).filter((v, i, a) => a.indexOf(v) === i);
+  salva(); renderTesta(); renderImpostazioni();
+});
+$('btnElimina').addEventListener('click', async () => {
+  const t = T();
+  const ok = await chiedi(`Eliminare “${t.nome}”?`, '<p>Il torneo, i suoi atleti e tutti i risultati verranno cancellati definitivamente. Esportalo prima se vuoi tenerne una copia.</p>', [{ t: 'Annulla' }, { t: 'Elimina', cls: 'pri' }]);
+  if (ok !== 1) return;
+  delete S.tornei[t.id];
+  if (!t.esempio) { daEliminare.add(t.id); daScrivere.delete(t.id); pianificaCloud(); }
+  if (!Object.keys(S.tornei).length) { const n = nuovoTorneo('Nuovo torneo'); S.tornei[n.id] = n; }
+  S.corrente = Object.values(S.tornei).sort((a, b) => (b.aggiornato || 0) - (a.aggiornato || 0))[0].id;
+  salvaLocale(); vista = 'turni'; turnoVisto = null; renderTutto();
+});
+
+function nuovoTorneo(nome) {
+  return { id: uid(), nome, data: oggi(), cfg: Engine.cfgDefault(), atleti: [], turni: [], aggiornato: Date.now() };
+}
+$('btnNuovo').addEventListener('click', async () => {
+  const ok = await chiedi('Nuovo torneo', '<label>Nome del torneo<input id="dlgNome" value="Torneo ' + esc(new Date().toLocaleDateString('it-IT')) + '"></label><p class="note">Turni, tavoli e punteggi si impostano subito dopo, in Impostazioni.</p>', [{ t: 'Annulla' }, { t: 'Crea', cls: 'pri' }]);
+  if (ok !== 1) return;
+  const n = nuovoTorneo($('dlgNome').value.trim() || 'Torneo');
+  S.tornei[n.id] = n; S.corrente = n.id;
+  salva(n); vista = 'impostazioni'; turnoVisto = null; renderTutto();
+});
+$('selTorneo').addEventListener('change', e => { S.corrente = e.target.value; turnoVisto = null; salvaLocale(); renderTutto(); });
+$('btnEsporta').addEventListener('click', () => {
+  const t = T();
+  scarica(`torneo-${(t.nome || 'torneo').replace(/[^\w-]+/g, '_')}.json`, JSON.stringify(t, null, 1), 'torneo');
+});
+$('btnImporta').addEventListener('click', () => $('fileImporta').click());
+$('fileImporta').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return;
+  e.target.value = '';
+  try {
+    const t = JSON.parse(await f.text());
+    if (!t || !Array.isArray(t.atleti) || !Array.isArray(t.turni) || !t.cfg) throw new Error();
+    t.cfg = { ...Engine.cfgDefault(), ...t.cfg };
+    if (!t.id || S.tornei[t.id]) {
+      if (t.id && S.tornei[t.id]) {
+        const ok = await chiedi('Torneo già presente', `<p>“${esc(t.nome)}” esiste già. Vuoi sostituirlo con il file o importarlo come copia?</p>`, [{ t: 'Annulla' }, { t: 'Importa come copia' }, { t: 'Sostituisci', cls: 'pri' }]);
+        if (ok === null || ok === 0) return;
+        if (ok === 1) { t.id = uid(); t.nome += ' (copia)'; }
+      } else t.id = uid();
+    }
+    delete t.esempio;
+    S.tornei[t.id] = t; S.corrente = t.id; turnoVisto = null;
+    salva(t); renderTutto();
+  } catch (err) { avvisa('File non valido', 'Il file scelto non è un torneo esportato da questa pagina.'); }
+});
+
+/* ---------- Avvio ---------- */
+function avvia(dati) {
+  caricaLocale();
+  if (!Object.keys(S.tornei).length) { const es = creaEsempio(); S.tornei[es.id] = es; S.corrente = es.id; salvaLocale(); }
+  if (!S.tornei[S.corrente]) S.corrente = Object.keys(S.tornei)[0];
+  if (dati?.vista) vista = dati.vista;
+  if (dati?.turnoVisto) turnoVisto = dati.turnoVisto;
+  window.claude?.hot?.snapshot?.(() => ({ vista, turnoVisto }));
+  renderTutto();
+  avviaCloud();
+}
+window.claude?.hot?.ready ? window.claude.hot.ready(avvia) : avvia(window.claude?.hot?.data ?? {});
+}
+</script>
+</body>
+</html>

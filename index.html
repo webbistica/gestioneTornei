@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Torneo di ping pong</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0b1626);--ink:light-dark(#10213a,#e8eef7);--mut:light-dark(#4d5d74,#9fb0c6);
+--blu:#174f96;--hero:light-dark(#174f96,#0f2d55);--pan:light-dark(#eef3fa,#12223a);
+--line:light-dark(#d6dfeb,#24395a);--acc:#ff6b1a;--accInk:light-dark(#c4470a,#ff8a45);--ok:light-dark(#1d7a46,#4cc488);--bad:light-dark(#b42318,#ff7a6e)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Semi Condensed",Inter,sans-serif;font-weight:700;line-height:1.05;margin:0}
+.band{padding-left:max(4vw,16px);padding-right:max(4vw,16px)}
+.wrap{max-width:1100px;margin:0 auto}
+button,select,input,textarea{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-weight:600}
+button.pri{background:var(--acc);border-color:var(--acc);color:#1b0b00}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+input,select{min-height:44px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);width:100%}
+label{display:grid;gap:4px;font-size:14px;font-weight:600;color:var(--mut)}
+label input,label select{color:var(--ink);font-weight:400}
+.hero{background:var(--hero);color:#fff;padding-top:22px}
+.hero h1{font-size:clamp(30px,6vw,48px)}
+.meta{margin:6px 0 0;color:#d3e2f7;font-size:15px}
+nav{display:flex;gap:4px;margin-top:18px;overflow-x:auto}
+nav a{flex:none;color:#d9e6f8;text-decoration:none;font-weight:600;padding:12px 16px;border-radius:10px 10px 0 0}
+nav a[aria-current=page]{background:var(--bg);color:var(--ink)}
+main{padding-top:22px;padding-bottom:60px}
+.head2{font-size:clamp(26px,4vw,36px);margin:0 0 6px}
+.sub{color:var(--mut);margin:0 0 16px}
+.note{font-size:14px;color:var(--mut)}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:12px}
+.chips a{flex:none;min-width:54px;min-height:40px;display:grid;place-items:center;padding:0 12px;border:1px solid var(--line);border-radius:8px;text-decoration:none;color:var(--ink);font-weight:600}
+.chips a[aria-current=true]{background:var(--blu);border-color:var(--blu);color:#fff}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:16px}
+.m{border:1px solid var(--line);border-radius:14px;padding:12px}
+.m.mio{border:2px solid var(--acc)}
+.mh{display:flex;justify-content:space-between;align-items:baseline;font-size:14px;color:var(--mut);margin-bottom:8px}
+.mh b{font-family:"Barlow Semi Condensed",sans-serif;font-size:22px;color:var(--ink)}
+.tbl{position:relative;display:grid;grid-template-columns:1fr 1fr;background:linear-gradient(135deg,#1d5cab,#134583);border:3px solid #fff;border-radius:4px;box-shadow:0 0 0 1px var(--line),0 8px 0 -3px light-dark(#c9d5e4,#061021);min-height:110px;color:#fff}
+.tbl::before{content:"";position:absolute;left:0;right:0;top:50%;border-top:2px solid rgba(255,255,255,.3)}
+.net{position:absolute;left:calc(50% - 3px);top:-8px;bottom:-8px;width:6px;background:repeating-linear-gradient(0deg,#e9eef5 0 3px,#3a4757 3px 5px);border-radius:2px}
+.pl{position:relative;z-index:1;padding:10px 12px;display:flex;align-items:center;gap:8px}
+.pl>div{display:flex;flex-direction:column;gap:2px;min-width:0}
+.pl.b{flex-direction:row-reverse;text-align:right}
+.pl.b>div{align-items:flex-end}
+.pl .nm{font-weight:600;font-size:15px;line-height:1.2;text-shadow:0 1px 0 rgba(0,0,0,.35);overflow-wrap:break-word;hyphens:auto}
+.pl small{font-size:13px;color:#cfe0f6}
+.pl.w .nm{color:#ffd9bf}
+.ris{display:flex;justify-content:space-between;align-items:center;margin-top:12px;gap:10px;flex-wrap:wrap}
+.ris b{font-family:"Barlow Semi Condensed",sans-serif;font-size:26px}
+.ris span{font-size:14px;color:var(--mut);font-variant-numeric:tabular-nums}
+.av{display:inline-grid;place-items:center;border-radius:50%;background:var(--c);color:#fff;font-weight:700;flex:none;line-height:1;box-shadow:0 0 0 2px rgba(255,255,255,.85)}
+.byec{border:2px dashed var(--line);border-radius:14px;padding:14px;display:grid;gap:4px;align-content:center}
+.byec b{font-family:"Barlow Semi Condensed",sans-serif;font-size:22px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th{font-size:13px;color:var(--mut);font-weight:600;white-space:nowrap}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pos{font-family:"Barlow Semi Condensed",sans-serif;font-size:22px;font-weight:700}
+tbody tr:nth-child(-n+3) .pos{color:var(--accInk)}
+tr.mio{background:light-dark(#fff1e8,#3a1d0c)}
+.chi{display:flex;gap:10px;align-items:center}
+.chi small{display:block;color:var(--mut);font-size:13px}
+.pt{font-weight:700;font-size:18px}
+.gioc{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:14px}
+.card{border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;gap:12px;align-items:flex-start}
+.card b{display:block;line-height:1.25}
+.card i{display:block;color:var(--mut);font-size:15px;margin-top:4px}
+.card small{color:var(--mut);font-size:13px}
+.panel{background:var(--pan);border-radius:14px;padding:18px;margin-bottom:18px}
+.form{display:grid;gap:14px;max-width:560px}
+.pick{display:flex;flex-wrap:wrap;gap:6px}
+.pick button{min-width:44px;padding:0;font-size:22px;font-weight:400}
+.pick button[aria-pressed=true]{outline:3px solid var(--acc);outline-offset:1px}
+.pick .col{width:44px;border:0}
+.err{color:var(--bad);font-size:14px;min-height:1em;margin:0}
+.ok{color:var(--ok);font-size:14px;margin:0}
+.empty{padding:30px;text-align:center;border:2px dashed var(--line);border-radius:14px;color:var(--mut)}
+.live{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:#d3e2f7}
+.live::before{content:"";width:8px;height:8px;border-radius:50%;background:#4cc488}
+.list a{display:block;padding:14px 0;border-bottom:1px solid var(--line);color:var(--ink);text-decoration:none}
+.list a b{font-size:18px}
+@media(max-width:600px){table{font-size:14px}.hide-s{display:none}}
+</style>
+</head>
+<body>
+<header class="band hero">
+  <div class="wrap">
+    <h1 id="titolo">Torneo di ping pong</h1>
+    <p class="meta" id="meta">Caricamento…</p>
+    <nav id="nav" hidden>
+      <a href="#turno">Turno</a>
+      <a href="#classifica">Classifica</a>
+      <a href="#giocatori">Giocatori</a>
+      <a href="#profilo">Il mio profilo</a>
+    </nav>
+  </div>
+</header>
+<main class="band"><div class="wrap" id="app"></div></main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.js"></script>
+<script src="js/config.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/comune.js"></script>
+<script>
+{
+const { esc, fmt, avatar, EMOJI, COLORI } = Comune;
+const $ = id => document.getElementById(id);
+const par = new URLSearchParams(location.search);
+const ID = par.get('t');
+const sb = Comune.client();
+let T = null, profili = {}, turnoVisto = null, errore = '';
+const MIO = 'pp-mio-' + ID;
+let mio = (() => { try { return JSON.parse(localStorage.getItem(MIO)) || null; } catch (e) { return null; } })();
+// Il QR personale porta ?a=<atleta>&c=<codice>: lo usiamo una volta e lo togliamo dall'indirizzo.
+if (par.get('a') && par.get('c')) {
+  mio = { a: par.get('a'), c: par.get('c').toUpperCase(), daVerificare: true };
+  history.replaceState(null, '', `?t=${encodeURIComponent(ID)}#profilo`);
+}
+
+const vista = () => (location.hash.slice(1) || 'turno');
+const nomeDi = id => T.atleti.find(a => a.id === id)?.nome ?? '—';
+const nick = id => profili[id]?.nickname;
+
+async function carica() {
+  if (!sb) { errore = 'Il sito non è ancora collegato al database (manca js/config.js).'; return render(); }
+  if (!ID) {
+    const { data, error } = await sb.from('tornei').select('id,nome,aggiornato').order('aggiornato', { ascending: false }).limit(30);
+    if (error) errore = 'Non riesco a leggere i tornei: ' + error.message;
+    return renderElenco(data || []);
+  }
+  const [t, p] = await Promise.all([
+    sb.from('tornei').select('dati').eq('id', ID).maybeSingle(),
+    sb.from('profili').select('atleta_id,nickname,motto,avatar').eq('torneo_id', ID),
+  ]);
+  if (t.error) errore = 'Errore di collegamento: ' + t.error.message;
+  else if (!t.data) errore = 'Torneo non trovato. Controlla il link o il QR code.';
+  else { T = t.data.dati; errore = ''; }
+  profili = {};
+  for (const r of p.data || []) profili[r.atleta_id] = r;
+  render();
+}
+
+function renderElenco(lista) {
+  $('titolo').textContent = 'Tornei di ping pong';
+  $('meta').textContent = 'Scegli il torneo';
+  $('app').innerHTML = errore ? `<p class="err">${esc(errore)}</p>` : lista.length
+    ? `<div class="list">${lista.map(t => `<a href="?t=${encodeURIComponent(t.id)}"><b>${esc(t.nome)}</b><br><span class="note">aggiornato il ${new Date(t.aggiornato).toLocaleString('it-IT', { dateStyle: 'medium', timeStyle: 'short' })}</span></a>`).join('')}</div>`
+    : `<div class="empty">Nessun torneo pubblicato.</div>`;
+}
+
+function testa() {
+  $('titolo').textContent = T.nome;
+  document.title = T.nome;
+  const data = T.data ? new Date(T.data + 'T12:00').toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
+  const att = T.atleti.filter(a => a.stato !== 'ritirato').length;
+  $('meta').innerHTML = esc([data, `Turno ${T.turni.length} di ${T.cfg.turni}`, `${att} atleti`].filter(Boolean).join(' · ')) + ' &nbsp; <span class="live">in diretta</span>';
+  $('nav').hidden = false;
+  document.querySelectorAll('nav a').forEach(a => { if (a.getAttribute('href') === '#' + vista()) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+}
+
+function render() {
+  if (errore || !T) { $('app').innerHTML = `<p class="err">${esc(errore || 'Caricamento…')}</p>`; $('meta').textContent = ''; return; }
+  testa();
+  const v = vista();
+  if (v === 'classifica') renderClassifica();
+  else if (v === 'giocatori') renderGiocatori();
+  else if (v === 'profilo') renderProfilo();
+  else renderTurno();
+}
+
+function giocatore(id, lato, e, st, seed) {
+  const n = nick(id);
+  return `<div class="pl ${lato} ${e && e.vincitore === lato ? 'w' : ''}">${avatar(profili[id]?.avatar, nomeDi(id), 38)}<div><span class="nm">${esc(n || nomeDi(id))}</span><small>${n ? esc(nomeDi(id)) + ' · ' : ''}${fmt(st[id]?.punti ?? 0)} pt</small></div></div>`;
+}
+
+function renderTurno() {
+  const n = T.turni.length;
+  if (!n) { $('app').innerHTML = `<h2 class="head2">Il torneo non è ancora iniziato</h2><p class="sub">Gli accoppiamenti del primo turno appariranno qui appena l'organizzatore li genera. La pagina si aggiorna da sola.</p>`; return; }
+  if (!turnoVisto || turnoVisto > n) turnoVisto = n;
+  const r = T.turni[turnoVisto - 1];
+  const st = Engine.calcola(T, turnoVisto - 1);
+  const fatti = r.abbinamenti.filter(m => m.ris).length;
+  const ordinati = mio ? [...r.abbinamenti].sort((x, y) => (+[y.a, y.b].includes(mio.a)) - (+[x.a, x.b].includes(mio.a))) : r.abbinamenti;
+  const carte = ordinati.map(m => {
+    const e = Engine.esito(m, T.cfg);
+    const ris = !e ? '<span>in corso</span>' : e.wo ? `<b>${e.vincitore ? 'Forfait' : '—'}</b><span>${e.vincitore ? 'vince ' + esc(nick(e.vincitore === 'a' ? m.a : m.b) || nomeDi(e.vincitore === 'a' ? m.a : m.b)) : 'assenti entrambi'}</span>`
+      : `<b>${e.setA} – ${e.setB}</b><span>${e.parziali ? e.parziali.map(s => s.join('-')).join('  ') : ''}</span>`;
+    return `<article class="m ${mio && [m.a, m.b].includes(mio.a) ? 'mio' : ''}">
+      <div class="mh"><b>Tavolo ${m.tavolo}</b><span>${m.batteria > 1 || r.abbinamenti.length > T.cfg.tavoli ? 'batteria ' + m.batteria : ''}</span></div>
+      <div class="tbl">${giocatore(m.a, 'a', e, st)}<i class="net"></i>${giocatore(m.b, 'b', e, st)}</div>
+      <div class="ris">${ris}</div></article>`;
+  }).join('');
+  const bye = r.bye ? `<div class="byec"><b>Riposa</b><span>${esc(nick(r.bye) || nomeDi(r.bye))} (bye, ${fmt(T.cfg.pBye)} pt)</span></div>` : '';
+  $('app').innerHTML = `${n > 1 ? `<div class="chips">${T.turni.map((_, i) => `<a href="#turno" data-n="${i + 1}" aria-current="${i + 1 === turnoVisto}">T${i + 1}</a>`).join('')}</div>` : ''}
+    <h2 class="head2">Turno ${turnoVisto}</h2>
+    <p class="sub">${fatti} di ${r.abbinamenti.length} partite concluse${mio ? ' · la tua partita è evidenziata' : ''}</p>
+    <div class="grid">${carte}${bye}</div>`;
+}
+
+function renderClassifica() {
+  const cl = Engine.classifica(T);
+  const crit = (T.cfg.spareggi || []).filter(c => Engine.SPAREGGI[c]);
+  $('app').innerHTML = `<h2 class="head2">${T.turni.length ? 'Classifica' : 'Iscritti'}</h2>
+    <p class="sub">${T.turni.length ? `Dopo ${T.turni.length} ${T.turni.length === 1 ? "turno" : "turni"}. Spareggi: ${crit.map(c => Engine.SPAREGGI[c]).join(', ') || 'nessuno'}.` : 'Ordine di partenza in base al ranking FITeT.'}</p>
+    <div class="scroll"><table><thead><tr><th class="n">Pos</th><th>Atleta</th><th class="n">Punti</th>${crit.map(c => `<th class="n hide-s" title="${esc(Engine.SPAREGGI[c])}">${esc(Engine.SIGLE[c])}</th>`).join('')}<th class="n">V-P</th><th class="n hide-s">Set</th></tr></thead><tbody>
+    ${cl.map(c => { const a = T.atleti.find(x => x.id === c.id); const n = nick(c.id); return `<tr class="${mio && mio.a === c.id ? 'mio' : ''}"><td class="n pos">${c.pos}</td>
+      <td><div class="chi">${avatar(profili[c.id]?.avatar, a.nome, 36)}<div><b>${esc(n || a.nome)}</b>${a.stato === 'ritirato' ? ' (ritirato)' : ''}<small>${n ? esc(a.nome) + ' · ' : ''}${esc(a.societa || '')}</small></div></div></td>
+      <td class="n pt">${fmt(c.punti)}</td>${(c.spareggi || []).map(v => `<td class="n hide-s">${fmt(v)}</td>`).join('')}<td class="n">${c.vittorie}-${c.sconfitte}</td><td class="n hide-s">${c.setV}-${c.setP}</td></tr>`; }).join('')}
+    </tbody></table></div>`;
+}
+
+function renderGiocatori() {
+  const seed = Engine.seedIndex(T);
+  const att = [...T.atleti].sort((x, y) => seed[x.id] - seed[y.id]);
+  const conProfilo = att.filter(a => profili[a.id]).length;
+  $('app').innerHTML = `<h2 class="head2">Giocatori</h2><p class="sub">${att.length} iscritti, ${conProfilo} hanno personalizzato il profilo.</p>
+    <div class="gioc">${att.map(a => { const p = profili[a.id] || {}; return `<div class="card">${avatar(p.avatar, a.nome, 52)}<div><b>${esc(p.nickname || a.nome)}</b><small>${p.nickname ? esc(a.nome) + ' · ' : ''}${esc(a.societa || '')}${a.ranking ? ' · ' + fmt(a.ranking) + ' pt FITeT' : ''}</small>${p.motto ? `<i>“${esc(p.motto)}”</i>` : ''}</div></div>`; }).join('')}</div>`;
+}
+
+let bozza = null;
+function renderProfilo() {
+  if (!mio || mio.daVerificare) {
+    const opz = [...T.atleti].sort((x, y) => x.nome.localeCompare(y.nome)).map(a => `<option value="${esc(a.id)}" ${mio?.a === a.id ? 'selected' : ''}>${esc(a.nome)}</option>`).join('');
+    $('app').innerHTML = `<h2 class="head2">Chi sei?</h2>
+      <p class="sub">Scegli il tuo nome e inserisci il codice personale che ti ha dato l'organizzatore. Se hai inquadrato il QR del tuo foglietto è già tutto compilato.</p>
+      <div class="panel"><form class="form" id="fChi">
+        <label>Il tuo nome<select id="selAtleta"><option value="">Scegli…</option>${opz}</select></label>
+        <label>Codice personale<input id="codice" autocomplete="off" autocapitalize="characters" maxlength="8" value="${esc(mio?.c || '')}" placeholder="es. K7P2Q"></label>
+        <p class="err" id="errChi"></p>
+        <button class="pri" type="submit">Entra</button>
+      </form></div>`;
+    $('fChi').addEventListener('submit', accedi);
+    if (mio?.daVerificare) accedi();
+    return;
+  }
+  const a = T.atleti.find(x => x.id === mio.a);
+  if (!a) { esci(); return; }
+  const p = profili[a.id] || {};
+  bozza = bozza || { nickname: p.nickname || '', motto: p.motto || '', emoji: (p.avatar || '').split('|')[0] || '', colore: (p.avatar || '').split('|')[1] || '' };
+  const st = Engine.calcola(T);
+  const cl = Engine.classifica(T).find(c => c.id === a.id);
+  $('app').innerHTML = `<h2 class="head2">Ciao ${esc(bozza.nickname || a.nome.split(' ')[0])}</h2>
+    <p class="sub">${T.turni.length ? `Sei ${cl.pos}° con ${fmt(st[a.id].punti)} punti.` : 'Il torneo non è ancora iniziato.'} Il tuo profilo è visibile a tutti i partecipanti.</p>
+    <div class="panel"><form class="form" id="fProf">
+      <div class="chi">${avatar(bozza.emoji + '|' + bozza.colore, a.nome, 72)}<div><b>${esc(bozza.nickname || a.nome)}</b><small>${esc(a.nome)} · ${esc(a.societa || '')}</small></div></div>
+      <label>Nickname<input id="pNick" maxlength="24" value="${esc(bozza.nickname)}" placeholder="come vuoi essere chiamato"></label>
+      <label>Motto<input id="pMotto" maxlength="80" value="${esc(bozza.motto)}" placeholder="una frase breve"></label>
+      <div><label>Avatar</label><div class="pick" id="pEmoji"><button type="button" data-e="" aria-pressed="${!bozza.emoji}" style="font-size:14px;width:auto;padding:0 10px">Iniziali</button>${EMOJI.map(e => `<button type="button" data-e="${e}" aria-pressed="${bozza.emoji === e}" aria-label="Avatar ${e}">${e}</button>`).join('')}</div></div>
+      <div><label>Colore</label><div class="pick" id="pCol">${COLORI.map(c => `<button type="button" class="col" data-c="${c}" style="background:${c}" aria-pressed="${bozza.colore === c}" aria-label="Colore ${c}"></button>`).join('')}</div></div>
+      <p class="err" id="errProf"></p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="pri" type="submit">Salva profilo</button><button type="button" id="btnEsci">Non sono io</button></div>
+    </form></div>`;
+  const leggi = () => { bozza.nickname = $('pNick').value; bozza.motto = $('pMotto').value; };
+  $('pEmoji').addEventListener('click', e => { const b = e.target.closest('[data-e]'); if (!b) return; leggi(); bozza.emoji = b.dataset.e; renderProfilo(); });
+  $('pCol').addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (!b) return; leggi(); bozza.colore = b.dataset.c; renderProfilo(); });
+  $('btnEsci').addEventListener('click', esci);
+  $('fProf').addEventListener('submit', async e => {
+    e.preventDefault(); leggi();
+    const btn = e.submitter; btn.disabled = true;
+    const { data: salvato, error } = await sb.rpc('salva_profilo', { p_torneo: ID, p_atleta: a.id, p_codice: mio.c, p_nickname: bozza.nickname, p_motto: bozza.motto, p_avatar: bozza.emoji || bozza.colore ? `${bozza.emoji}|${bozza.colore}` : '' });
+    btn.disabled = false;
+    if (error) { $('errProf').textContent = 'Salvataggio non riuscito: ' + error.message; return; }
+    if (salvato === false) { $('errProf').textContent = 'Il codice non è più valido: chiedine uno nuovo all\'organizzatore.'; return; }
+    profili[a.id] = { atleta_id: a.id, nickname: bozza.nickname.trim() || null, motto: bozza.motto.trim() || null, avatar: bozza.emoji || bozza.colore ? `${bozza.emoji}|${bozza.colore}` : null };
+    bozza = null; renderProfilo();
+    const ok = document.createElement('p'); ok.className = 'ok'; ok.textContent = 'Profilo salvato.'; $('fProf').append(ok);
+  });
+}
+
+async function accedi(e) {
+  e?.preventDefault?.();
+  const a = $('selAtleta').value, c = $('codice').value.trim().toUpperCase();
+  if (!a || !c) { $('errChi').textContent = 'Scegli il tuo nome e scrivi il codice.'; return; }
+  const { data, error } = await sb.rpc('verifica_codice', { p_torneo: ID, p_atleta: a, p_codice: c });
+  if (error) { $('errChi').textContent = error.message; return; }
+  if (!data) { mio = null; $('errChi').textContent = 'Codice non corretto per questo nome.'; return; }
+  mio = { a, c };
+  try { localStorage.setItem(MIO, JSON.stringify(mio)); } catch (err) {}
+  bozza = null; renderProfilo();
+}
+function esci() { mio = null; bozza = null; try { localStorage.removeItem(MIO); } catch (e) {} renderProfilo(); }
+
+$('app').addEventListener('click', e => { const c = e.target.closest('.chips [data-n]'); if (c) { e.preventDefault(); turnoVisto = +c.dataset.n; renderTurno(); } });
+addEventListener('hashchange', () => { if (vista() === 'turno') turnoVisto = null; render(); window.scrollTo(0, 0); });
+
+carica();
+if (sb && ID) {
+  sb.channel('torneo-' + ID)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'tornei', filter: `id=eq.${ID}` }, p => { if (p.new?.dati) { const prima = T?.turni.length; T = p.new.dati; if (T.turni.length !== prima) turnoVisto = null; if (vista() !== 'profilo') render(); else testa(); } })
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'profili', filter: `torneo_id=eq.${ID}` }, p => { if (p.new?.atleta_id) profili[p.new.atleta_id] = p.new; else if (p.old?.atleta_id) delete profili[p.old.atleta_id]; if (vista() !== 'profilo') render(); })
+    .subscribe();
+  setInterval(() => { if (vista() !== 'profilo' && !document.hidden) carica(); }, 60000);
+}
+}
+</script>
+</body>
+</html>

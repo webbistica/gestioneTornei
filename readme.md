@@ -1,1 +1,50 @@
-Gestione Tornei
+# Torneo svizzero di ping pong
+
+Gestione di tornei di tennistavolo a sistema svizzero (accoppiamenti in stile olandese FIDE, nessuno scontro ripetuto) con una pagina pubblica per i partecipanti.
+
+- **`admin.html`**: pagina dell'organizzatore. Atleti con ricerca nella classifica FITeT, turni, risultati con i punteggi dei set, classifica, regole, pubblicazione online, codici personali e QR.
+- **`index.html`**: pagina pubblica. Turno in corso, classifica e giocatori in diretta; ogni atleta, con il proprio codice, sceglie nickname, avatar e motto.
+
+## Messa in funzione (una volta sola)
+
+1. **Supabase**: crea un progetto gratuito su [supabase.com](https://supabase.com), apri *SQL Editor → New query*, incolla il contenuto di [`supabase/schema.sql`](supabase/schema.sql) e premi *Run*.
+2. **Chiavi**: in *Project Settings → API* copia *Project URL* (`https://<project-id>.supabase.co`) e la chiave *publishable* (o *anon public*) dentro [`js/config.js`](js/config.js). La chiave *secret* / *service_role* non va mai messa qui. In questo progetto sono già inserite.
+3. **Indirizzi di ritorno**: in *Authentication → URL Configuration* imposta *Site URL* sull'indirizzo GitHub Pages del sito (es. `https://webbistica.github.io/gestioneTornei/admin.html`), così il link di conferma dell'email riporta alla pagina organizzatore.
+4. **GitHub Pages**: il repository deve essere pubblico (oppure serve un piano GitHub a pagamento). In *Settings → Pages* scegli *Deploy from a branch*, branch `main`, cartella `/ (root)`.
+5. Apri `admin.html`, scheda **Online** → *Crea account organizzatore*, conferma l'email, accedi.
+
+## Durante il torneo
+
+1. Crea il torneo (o importa il JSON esportato dalla versione precedente), iscrivi gli atleti.
+2. Scheda **Online**: spunta *Pubblica online*, premi *Genera codici*, poi *Stampa foglietti* (uno per atleta, con QR personale) e *Stampa QR da appendere*.
+3. Da qui in poi ogni modifica (turni, risultati, atleti) viene pubblicata da sola in pochi secondi.
+
+## Privacy
+
+Sulla pagina pubblica compaiono nome, società, punti FITeT e risultati; non vengono pubblicate date di nascita né codici. Gli avatar sono emoji e colori, senza foto, quindi vanno bene anche per i minorenni. L'organizzatore può cancellare nickname e motto non appropriati dalla scheda *Online*.
+
+## Classifica FITeT
+
+`js/fitet.js` contiene la classifica FITeT del 29/11/2026 per gli atleti tesserati in Sicilia (punti e società). Va aggiornato quando esce la nuova classifica mensile.
+
+## Test
+
+```
+node test/test.js   # algoritmo di matching contro ricerca esaustiva
+node test/sim.js    # 400 tornei simulati: nessuna ripetizione, bye unico, copertura
+```
+
+## Sviluppo
+
+| Percorso | Contenuto |
+|---|---|
+| `js/engine.js` | Motore: accoppiamenti (matching di peso massimo, algoritmo di Edmonds), punteggi, spareggi, classifica. Senza dipendenze, gira anche in Node. |
+| `js/comune.js` | Funzioni condivise: avatar, istantanea pubblica, client Supabase, codici, QR. |
+| `js/fitet.js` | Classifica FITeT incorporata, generata da `tools/build-fitet.py` a partire da `dati/fitet/`. |
+| `supabase/schema.sql` | Tabelle, regole di accesso (RLS) e funzioni `verifica_codice` / `salva_profilo`. Si può rieseguire senza perdere dati. |
+| `test/` | Test del motore (`test.js`, `sim.js`, `r2.js`) e test dell'interfaccia con Playwright e un finto Supabase (`ui-online.js`, `ui-print.js`, `mock-supabase.js`). |
+| `versione-claude/torneo.html` | La versione a pagina singola usata dentro Claude, senza parte online. |
+
+Per i test dell'interfaccia: servi la cartella con un server locale (es. `npx http-server -p 8765 .`), metti `qrcode.js` di `qrcode-generator@1.4.4` in `test/` e lancia `node test/ui-online.js`.
+
+Aggiornare la classifica FITeT: sostituisci `dati/fitet/righe.txt` e `socs.json` con i nuovi dati, poi `python3 tools/build-fitet.py 31/12/2026`.
