@@ -15,7 +15,7 @@ const fs = require('fs');
   await p.fill('#elenco', 'Sfameni Giampiero\nFaso Danilo\nMarkova Yuliya'); await p.click('#btnElenco'); await p.click('#dlgA button');
   await p.click('nav [data-tab=online]');
   await p.fill('#lEmail', 'org@example.com'); await p.fill('#lPass', 'password123'); await p.click('#fLogin button[type=submit]'); await p.waitForTimeout(300);
-  await p.check('#oOnline'); await p.waitForTimeout(300); await p.click('#btnCodici'); await p.waitForTimeout(300);
+  await p.check('#oOnline'); await p.waitForTimeout(300); await p.click('#btnCodici'); await p.waitForTimeout(1800);
   await p.evaluate(() => { window.print = () => {}; });
   await p.click('#btnStampaCodici'); await p.waitForTimeout(200);
   await p.emulateMedia({ media: 'print' });

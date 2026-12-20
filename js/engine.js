@@ -320,7 +320,7 @@ const Engine = (() => {
   function cfgDefault() {
     return {
       turni: 5, tavoli: 4, bestOf: 5,
-      pV: 1, pS: 0, pSet: 0, pBye: 1, pForfait: 0,
+      pV: 1, pN: 0.5, pS: 0, pSet: 0, pBye: 1, pForfait: 0,
       rankingOrdine: 'desc',
       spareggi: ['buch', 'diretto', 'diffset', 'diffpunti'],
       puntiSet: 11,
@@ -345,12 +345,19 @@ const Engine = (() => {
     return m;
   }
 
+  /* Set necessari per vincere. Con un numero pari di set (2, 4, 6) si gioca fino in fondo
+     e a metà set ciascuno è pareggio: vince chi arriva a metà + 1. */
+  const setPerVincere = bestOf => Math.floor(bestOf / 2) + 1;
+  const ammettePareggio = bestOf => bestOf % 2 === 0;
+  const pareggio = (sa, sb, bestOf) => ammettePareggio(bestOf) && sa === sb && sa === bestOf / 2;
+
   /* Verifica un risultato: null se valido, altrimenti messaggio d'errore. */
   function erroreRisultato(sa, sb, bestOf) {
-    const need = Math.ceil(bestOf / 2);
+    const need = setPerVincere(bestOf);
     if (!Number.isInteger(sa) || !Number.isInteger(sb) || sa < 0 || sb < 0) return 'Set non validi';
-    if (Math.max(sa, sb) !== need) return `Chi vince deve arrivare a ${need} set`;
-    if (Math.min(sa, sb) >= need) return 'Un solo giocatore può vincere';
+    if (pareggio(sa, sb, bestOf)) return null;
+    if (Math.max(sa, sb) !== need) return ammettePareggio(bestOf) ? `Chi vince deve arrivare a ${need} set, il pareggio è ${bestOf / 2}-${bestOf / 2}` : `Chi vince deve arrivare a ${need} set`;
+    if (Math.min(sa, sb) > bestOf - need) return 'Un solo giocatore può vincere';
     return null;
   }
 
@@ -365,24 +372,24 @@ const Engine = (() => {
   }
   /* Analizza i parziali [[a,b],...]: restituisce {sa, sb, finita, errore, set}. */
   function analizzaParziali(parz, bestOf, alPunto = 11) {
-    const need = Math.ceil(bestOf / 2);
+    const need = setPerVincere(bestOf);
     let sa = 0, sb = 0;
     const set = (parz || []).filter(p => p && p[0] !== '' && p[0] !== null && p[1] !== '' && p[1] !== null && p[0] !== undefined && p[1] !== undefined);
     for (let i = 0; i < set.length; i++) {
-      if (sa === need || sb === need) return { errore: `Set ${i + 1} di troppo: la partita era già finita` };
+      if (sa === need || sb === need || sa + sb >= bestOf) return { errore: `Set ${i + 1} di troppo: la partita era già finita` };
       const [a, b] = set[i].map(Number);
       const er = erroreSet(a, b, alPunto);
       if (er) return { errore: `Set ${i + 1}: ${er}` };
       if (a > b) sa++; else sb++;
     }
-    return { sa, sb, finita: sa === need || sb === need, set: set.map(p => p.map(Number)) };
+    return { sa, sb, finita: sa === need || sb === need || pareggio(sa, sb, bestOf), set: set.map(p => p.map(Number)) };
   }
 
   /* Esito di una partita: null se manca il risultato. */
   function esito(m, cfg) {
     const r = m.ris;
     if (!r) return null;
-    const need = Math.ceil(cfg.bestOf / 2);
+    const need = setPerVincere(cfg.bestOf);
     if (r.tipo === 'wo_a' || r.tipo === 'wo_b') {
       const vinceA = r.tipo === 'wo_b';
       return {
@@ -395,13 +402,15 @@ const Engine = (() => {
     }
     if (r.tipo === 'wo_2') return { vincitore: null, wo: true, setA: 0, setB: 0, pfA: 0, pfB: 0, ptsA: cfg.pForfait, ptsB: cfg.pForfait };
     const vinceA = r.sa > r.sb;
+    const pari = r.sa === r.sb;
     const p = r.parziali && r.parziali.length ? r.parziali : null;
+    const pn = cfg.pN ?? 0.5;
     return {
-      vincitore: vinceA ? 'a' : 'b', wo: false, setA: r.sa, setB: r.sb,
+      vincitore: pari ? null : vinceA ? 'a' : 'b', pari, wo: false, setA: r.sa, setB: r.sb,
       pfA: p ? p.reduce((t, s) => t + s[0], 0) : null, pfB: p ? p.reduce((t, s) => t + s[1], 0) : null,
       parziali: p,
-      ptsA: (vinceA ? cfg.pV : cfg.pS) + cfg.pSet * r.sa,
-      ptsB: (vinceA ? cfg.pS : cfg.pV) + cfg.pSet * r.sb,
+      ptsA: (pari ? pn : vinceA ? cfg.pV : cfg.pS) + cfg.pSet * r.sa,
+      ptsB: (pari ? pn : vinceA ? cfg.pS : cfg.pV) + cfg.pSet * r.sb,
     };
   }
 
@@ -410,8 +419,8 @@ const Engine = (() => {
     const cfg = T.cfg, n = finoA ?? T.turni.length;
     const st = {};
     for (const a of T.atleti) st[a.id] = {
-      id: a.id, punti: 0, giocate: 0, vittorie: 0, sconfitte: 0, setV: 0, setP: 0, pf: 0, ps: 0, senzaParziali: 0,
-      avv: [], battuti: [], incontrati: new Set(), bye: 0, floatGiu: new Set(), floatSu: new Set(), storia: [],
+      id: a.id, punti: 0, giocate: 0, vittorie: 0, pareggi: 0, sconfitte: 0, setV: 0, setP: 0, pf: 0, ps: 0, senzaParziali: 0,
+      avv: [], battuti: [], pareggiati: [], incontrati: new Set(), bye: 0, floatGiu: new Set(), floatSu: new Set(), storia: [],
     };
     for (let r = 0; r < n; r++) {
       const t = T.turni[r];
@@ -439,7 +448,8 @@ const Engine = (() => {
         }
         if (e.vincitore === 'a') { A.vittorie++; B.sconfitte++; if (!e.wo) A.battuti.push(m.b); }
         if (e.vincitore === 'b') { B.vittorie++; A.sconfitte++; if (!e.wo) B.battuti.push(m.a); }
-        const tipo = v => e.vincitore === null ? 'wo2' : (e.vincitore === v ? 'V' : 'P');
+        if (e.pari) { A.pareggi++; B.pareggi++; A.pareggiati.push(m.b); B.pareggiati.push(m.a); }
+        const tipo = v => e.pari ? 'N' : e.vincitore === null ? 'wo2' : (e.vincitore === v ? 'V' : 'P');
         const pz = rev => e.parziali ? e.parziali.map(s => rev ? `${s[1]}-${s[0]}` : `${s[0]}-${s[1]}`).join(', ') : '';
         A.storia.push({ turno: r + 1, avv: m.b, tipo: tipo('a'), set: `${e.setA}-${e.setB}`, wo: e.wo, parziali: pz(false) });
         B.storia.push({ turno: r + 1, avv: m.a, tipo: tipo('b'), set: `${e.setB}-${e.setA}`, wo: e.wo, parziali: pz(true) });
@@ -464,10 +474,10 @@ const Engine = (() => {
         const v = s.avv.map(o => st[o].punti);
         return v.reduce((a, b) => a + b, 0) - Math.min(...v);
       }
-      case 'sb': return s.battuti.reduce((t, o) => t + st[o].punti, 0);
+      case 'sb': return s.battuti.reduce((t, o) => t + st[o].punti, 0) + s.pareggiati.reduce((t, o) => t + st[o].punti / 2, 0);
       case 'diretto': {
         const g = new Set(gruppo);
-        return s.battuti.filter(o => g.has(o)).length;
+        return s.battuti.filter(o => g.has(o)).length + s.pareggiati.filter(o => g.has(o)).length / 2;
       }
       case 'diffset': return s.setV - s.setP;
       case 'diffpunti': return s.pf - s.ps;
@@ -621,6 +631,6 @@ const Engine = (() => {
 
   function turnoCompleto(t) { return t.abbinamenti.every(m => m.ris); }
 
-  return { maxWeightMatching, erroreSet, analizzaParziali, SPAREGGI, SIGLE, cfgDefault, seedOrder, seedIndex, erroreRisultato, esito, calcola, classifica, accoppia, turnoCompleto, haRanking };
+  return { setPerVincere, ammettePareggio, maxWeightMatching, erroreSet, analizzaParziali, SPAREGGI, SIGLE, cfgDefault, seedOrder, seedIndex, erroreRisultato, esito, calcola, classifica, accoppia, turnoCompleto, haRanking };
 })();
 if (typeof module !== 'undefined') module.exports = Engine;

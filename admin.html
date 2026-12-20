@@ -68,7 +68,8 @@ section[hidden]{display:none}
 .rs{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
 .rs select{width:64px}
 .rs .tp{flex:1;min-width:130px}
-.pz{margin-top:8px}
+.pz{margin-top:12px}
+.pzt{font-size:13px;color:var(--mut);margin-bottom:2px}
 .lnk{min-height:36px;padding:0 10px;border:0;background:transparent;color:var(--accInk);text-decoration:underline;font-weight:500;font-size:15px}
 .pzs{font-variant-numeric:tabular-nums}
 .pzg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:6px}
@@ -92,7 +93,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 .pos{font-family:"Barlow Semi Condensed",sans-serif;font-size:22px;font-weight:700}
 .cl tbody tr:nth-child(-n+3) .pos{color:var(--accInk)}
 .cx{font-size:13px;white-space:nowrap;font-variant-numeric:tabular-nums}
-.cx.V{color:var(--ok);font-weight:600}.cx.P{color:var(--bad)}
+.cx.V{color:var(--ok);font-weight:600}.cx.P{color:var(--bad)}.cx.N{color:var(--mut);font-weight:600}
 .soc{display:block;font-size:13px;color:var(--mut)}
 .at input{min-height:40px;width:100%}
 .at td{padding:6px}
@@ -205,7 +206,7 @@ dialog h3{font-size:26px;margin-bottom:8px}
           <label>Numero di turni<input id="cTurni" type="number" min="1" max="30"></label>
           <label>Tavoli disponibili<input id="cTavoli" type="number" min="1" max="200"></label>
           <label>Set ai punti<select id="cSetPunti"><option value="11">11 punti</option><option value="21">21 punti</option></select></label>
-          <label>Partita al meglio di<select id="cBestOf"><option value="1">1 set</option><option value="3">3 set</option><option value="5">5 set</option><option value="7">7 set</option></select></label>
+          <label>Partita al meglio di<select id="cBestOf"><option value="1">1 set</option><option value="3">3 set</option><option value="5">5 set</option><option value="7">7 set</option><option value="2">2 set (pareggio possibile)</option><option value="4">4 set (pareggio possibile)</option><option value="6">6 set (pareggio possibile)</option></select></label>
         </div>
         <p class="note" id="consiglioTurni"></p>
       </div>
@@ -213,11 +214,13 @@ dialog h3{font-size:26px;margin-bottom:8px}
       <div class="panel">
         <div class="form">
           <label>Punti per vittoria<input id="cPV" type="number" step="0.5"></label>
+          <label id="lPN">Punti per pareggio<input id="cPN" type="number" step="0.5"></label>
           <label>Punti per sconfitta<input id="cPS" type="number" step="0.5"></label>
           <label>Punti extra per ogni set vinto<input id="cPSet" type="number" step="0.1" min="0"></label>
           <label>Punti per il bye<input id="cPBye" type="number" step="0.5"></label>
           <label>Punti a chi perde a forfait<input id="cPF" type="number" step="0.5"></label>
         </div>
+        <p class="note" id="notaPareggio"></p>
         <p class="note">Con “punti extra per set” a 0 contano solo vittorie e sconfitte. Ad esempio con 2 per vittoria, 1 per sconfitta e 0 per set si ha il classico 2-1.</p>
       </div>
       <h3 style="font-size:24px;margin:8px 0 10px">Ranking e spareggi</h3>
@@ -265,7 +268,15 @@ const oggi = () => { const d = new Date(); return `${d.getFullYear()}-${String(d
 const LS = 'torneo-svizzero-pingpong-v1';
 let S = { tornei: {}, corrente: null };
 let vista = 'turni', turnoVisto = null;
-const aperti = new Set(), bozze = {};
+const bozze = {};
+/* Ridisegna i turni dopo che il cursore si è spostato sul campo successivo, e ce lo rimette. */
+function rinfresca() {
+  setTimeout(() => {
+    const id = document.activeElement?.id;
+    renderTurni();
+    if (id) document.getElementById(id)?.focus();
+  }, 0);
+}
 
 /* ---------- Dati di esempio ---------- */
 function creaEsempio() {
@@ -424,7 +435,7 @@ function renderTurni() {
   const r = t.turni[turnoVisto - 1];
   const st = Engine.calcola(t, turnoVisto - 1);
   const seed = Engine.seedIndex(t);
-  const need = Math.ceil(t.cfg.bestOf / 2);
+  const need = Engine.setPerVincere(t.cfg.bestOf);
   const fatti = r.abbinamenti.filter(m => m.ris).length;
   const opz = (v, sel) => `<option value="${v}" ${sel ? 'selected' : ''}>${v === '' ? '–' : v}</option>`;
   const carte = r.abbinamenti.map(m => {
@@ -446,8 +457,8 @@ function renderTurni() {
         ${m.ris ? `<button data-act="cancella" title="Cancella risultato" aria-label="Cancella risultato">✕</button>` : ''}
       </div>
       ${wo ? '' : `<div class="pz">
-        <button type="button" class="lnk" data-act="parz" aria-expanded="${aperti.has(m.id)}">${m.ris?.parziali ? `Set: <span class="pzs">${m.ris.parziali.map(s => s.join('-')).join(', ')}</span>` : (aperti.has(m.id) ? 'Nascondi punteggi dei set' : 'Aggiungi punteggi dei set')}</button>
-        ${aperti.has(m.id) ? `<div class="pzg">${Array.from({ length: t.cfg.bestOf }, (_, i) => { const v = (bozze[m.id] || m.ris?.parziali || [])[i] || ['', '']; return `<div><span>${i + 1}°</span><input id="pa-${esc(m.id)}-${i}" data-pz="0" data-i="${i}" type="number" inputmode="numeric" min="0" value="${esc(v[0])}" aria-label="Set ${i + 1}, punti di ${esc(nomeDi(t, m.a))}"><span style="width:auto">–</span><input id="pb-${esc(m.id)}-${i}" data-pz="1" data-i="${i}" type="number" inputmode="numeric" min="0" value="${esc(v[1])}" aria-label="Set ${i + 1}, punti di ${esc(nomeDi(t, m.b))}"></div>`; }).join('')}</div>` : ''}
+        <div class="pzt">Punteggi dei set (il risultato si compila da solo)</div>
+        <div class="pzg">${Array.from({ length: t.cfg.bestOf }, (_, i) => { const v = (bozze[m.id] || m.ris?.parziali || [])[i] || ['', '']; return `<div><span>${i + 1}°</span><input id="pa-${esc(m.id)}-${i}" data-pz="0" data-i="${i}" type="number" inputmode="numeric" min="0" value="${esc(v[0])}" aria-label="Set ${i + 1}, punti di ${esc(nomeDi(t, m.a))}"><span style="width:auto">–</span><input id="pb-${esc(m.id)}-${i}" data-pz="1" data-i="${i}" type="number" inputmode="numeric" min="0" value="${esc(v[1])}" aria-label="Set ${i + 1}, punti di ${esc(nomeDi(t, m.b))}"></div>`; }).join('')}</div>
       </div>`}
       <p class="err" id="err-${esc(m.id)}"></p>
     </article>`;
@@ -472,6 +483,7 @@ function renderClassifica() {
   const crit = t.cfg.spareggi.filter(c => Engine.SPAREGGI[c]);
   const seed = Engine.seedIndex(t);
   const posDi = {}; cl.forEach(c => { posDi[c.id] = c.pos; });
+  const conPari = Engine.ammettePareggio(t.cfg.bestOf) || cl.some(c => c.pareggi);
   const atl = Object.fromEntries(t.atleti.map(a => [a.id, a]));
   const cella = s => {
     if (!s) return '';
@@ -479,15 +491,15 @@ function renderClassifica() {
     if (s.tipo === 'assente') return `<span class="cx">ass.</span>`;
     if (s.tipo === 'attesa') return `<span class="cx">#${seed[s.avv] + 1} …</span>`;
     if (s.tipo === 'wo2') return `<span class="cx">#${seed[s.avv] + 1} f/f</span>`;
-    return `<span class="cx ${s.tipo}" title="${s.tipo === 'V' ? 'Vinta' : 'Persa'} contro ${esc(nomeDi(t, s.avv))}${s.parziali ? ` (${esc(s.parziali)})` : ''}">${s.tipo} #${seed[s.avv] + 1} ${s.wo ? 'forfait' : s.set}</span>`;
+    return `<span class="cx ${s.tipo}" title="${s.tipo === 'V' ? 'Vinta' : s.tipo === 'N' ? 'Pareggiata' : 'Persa'} contro ${esc(nomeDi(t, s.avv))}${s.parziali ? ` (${esc(s.parziali)})` : ''}">${s.tipo} #${seed[s.avv] + 1} ${s.wo ? 'forfait' : s.set}</span>`;
   };
   const opzFino = Array.from({ length: n }, (_, i) => `<option value="${i + 1}" ${i + 1 === fino ? 'selected' : ''}>dopo il turno ${i + 1}</option>`).join('');
-  const testa = `<tr><th class="n">Pos</th><th>Atleta</th><th class="n">#</th><th class="n">Ranking</th><th class="n">Punti</th>${crit.map(c => `<th class="n" title="${esc(Engine.SPAREGGI[c])}">${esc(Engine.SIGLE[c])}</th>`).join('')}<th class="n">V-P</th><th class="n">Set</th>${Array.from({ length: fino }, (_, i) => `<th>T${i + 1}</th>`).join('')}</tr>`;
+  const testa = `<tr><th class="n">Pos</th><th>Atleta</th><th class="n">#</th><th class="n">Ranking</th><th class="n">Punti</th>${crit.map(c => `<th class="n" title="${esc(Engine.SPAREGGI[c])}">${esc(Engine.SIGLE[c])}</th>`).join('')}<th class="n">${conPari ? 'V-N-P' : 'V-P'}</th><th class="n">Set</th>${Array.from({ length: fino }, (_, i) => `<th>T${i + 1}</th>`).join('')}</tr>`;
   const righe = cl.map(c => {
     const a = atl[c.id];
     return `<tr class="${a.stato === 'ritirato' ? 'rit' : ''}"><td class="n pos">${c.pos}</td><td><b>${esc(a.nome)}</b>${a.stato === 'ritirato' ? ' (ritirato)' : ''}<span class="soc">${esc(a.societa || '')}</span></td>
       <td class="n">${c.seed}</td><td class="n">${Engine.haRanking(a) ? esc(a.ranking) : '—'}</td><td class="n pt">${fmt(c.punti)}</td>
-      ${(c.spareggi || []).map(v => `<td class="n">${fmt(v)}</td>`).join('')}<td class="n">${c.vittorie}-${c.sconfitte}</td><td class="n">${c.setV}-${c.setP}</td>
+      ${(c.spareggi || []).map(v => `<td class="n">${fmt(v)}</td>`).join('')}<td class="n">${conPari ? `${c.vittorie}-${c.pareggi}-${c.sconfitte}` : `${c.vittorie}-${c.sconfitte}`}</td><td class="n">${c.setV}-${c.setP}</td>
       ${Array.from({ length: fino }, (_, i) => `<td>${cella(c.storia.find(s => s.turno === i + 1))}</td>`).join('')}</tr>`;
   }).join('');
   const testaPodio = cl.slice(0, 3).map(c => esc(atl[c.id].nome));
@@ -498,7 +510,7 @@ function renderClassifica() {
     </div>
     <div class="scroll"><table class="cl" id="tabClassifica"><thead>${testa}</thead><tbody>${righe}</tbody></table></div>
     ${crit.some(c => c === 'diffpunti' || c === 'puntifatti') && cl.some(c => c.senzaParziali) ? `<p class="note"><b>Attenzione:</b> ${cl.reduce((t, c) => t + c.senzaParziali, 0) / 2} partite non hanno i punteggi dei set, quindi non entrano nella differenza punti. I forfait contano come ${t.cfg.puntiSet || 11}-0 in ogni set.</p>` : ''}
-    <p class="note">Nelle colonne dei turni: V o P, numero di partenza dell'avversario (#) e set. Bu = Buchholz (somma dei punti degli avversari incontrati), SD = vittorie negli scontri diretti tra i pari punti, SB = Sonneborn-Berger. Bye e forfait non entrano nel Buchholz. Passa il mouse su un risultato per vedere i punteggi dei set.</p>`;
+    <p class="note">Nelle colonne dei turni: V, N (pareggio) o P, numero di partenza dell'avversario (#) e set. Bu = Buchholz (somma dei punti degli avversari incontrati), SD = vittorie negli scontri diretti tra i pari punti, SB = Sonneborn-Berger. Bye e forfait non entrano nel Buchholz. Passa il mouse su un risultato per vedere i punteggi dei set.</p>`;
 }
 
 function renderAtleti() {
@@ -524,7 +536,10 @@ function renderImpostazioni() {
   const t = T(), c = t.cfg;
   $('cNome').value = t.nome || ''; $('cData').value = t.data || '';
   $('cTurni').value = c.turni; $('cTavoli').value = c.tavoli; $('cBestOf').value = c.bestOf; $('cSetPunti').value = c.puntiSet || 11;
-  $('cPV').value = c.pV; $('cPS').value = c.pS; $('cPSet').value = c.pSet; $('cPBye').value = c.pBye; $('cPF').value = c.pForfait;
+  $('cPV').value = c.pV; $('cPN').value = c.pN ?? 0.5; $('cPS').value = c.pS;
+  const pari = Engine.ammettePareggio(c.bestOf);
+  $('lPN').hidden = !pari;
+  $('notaPareggio').textContent = pari ? `Con ${c.bestOf} set si giocano tutti i set: vince chi ne vince ${Engine.setPerVincere(c.bestOf)}, a ${c.bestOf / 2}-${c.bestOf / 2} è pareggio. Di solito si danno più punti alla vittoria e meno al pareggio, ad esempio 3, 1 e 0.` : ''; $('cPSet').value = c.pSet; $('cPBye').value = c.pBye; $('cPF').value = c.pForfait;
   $('cRank').value = c.rankingOrdine;
   const opz = '<option value="">— nessuno —</option>' + Object.entries(Engine.SPAREGGI).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
   for (let i = 0; i < 4; i++) { const s = $('cSp' + i); s.innerHTML = opz; s.value = c.spareggi[i] || ''; }
@@ -570,15 +585,16 @@ function salvaRisultato(card) {
   const tipo = card.querySelector('[data-side=tipo]').value;
   const err = card.querySelector('.err');
   err.textContent = '';
-  if (tipo !== 'normale') { m.ris = { tipo }; salva(); renderTurni(); return; }
+  if (tipo !== 'normale') { m.ris = { tipo }; salva(); rinfresca(); return; }
   const va = card.querySelector('[data-side=sa]').value, vb = card.querySelector('[data-side=sb]').value;
-  if (m.ris && m.ris.tipo !== 'normale') { m.ris = null; salva(); renderTurni(); return; }
-  if (va === '' || vb === '') { if (m.ris) { m.ris = null; salva(); renderTurni(); } return; }
+  if (m.ris && m.ris.tipo !== 'normale') { m.ris = null; salva(); rinfresca(); return; }
+  if (va === '' || vb === '') { if (m.ris) { m.ris = null; salva(); rinfresca(); } return; }
   const e = Engine.erroreRisultato(+va, +vb, t.cfg.bestOf);
   if (e) { err.textContent = e; if (m.ris) { m.ris = null; salva(); } return; }
   const pz = m.ris?.parziali && m.ris.sa === +va && m.ris.sb === +vb ? m.ris.parziali : null;
+  if (!pz) delete bozze[m.id];
   m.ris = { tipo: 'normale', sa: +va, sb: +vb, ...(pz ? { parziali: pz } : {}) };
-  salva(); renderTurni();
+  salva(); rinfresca();
   renderTesta();
 }
 
@@ -590,15 +606,18 @@ function salvaParziali(card) {
   while (arr.length && arr[arr.length - 1][0] === '' && arr[arr.length - 1][1] === '') arr.pop();
   bozze[id] = arr;
   err.textContent = '';
-  if (!arr.length) { delete bozze[id]; if (m.ris?.parziali) { delete m.ris.parziali; salva(); renderTurni(); } return; }
+  if (!arr.length) { delete bozze[id]; if (m.ris?.parziali) { delete m.ris.parziali; salva(); rinfresca(); } return; }
   if (arr.some(s => (s[0] === '') !== (s[1] === ''))) return; // set a metà: si aspetta l'altro punteggio
   const r = Engine.analizzaParziali(arr, t.cfg.bestOf, t.cfg.puntiSet || 11);
   if (r.errore) { err.textContent = r.errore; return; }
-  if (!r.finita) { err.textContent = `${r.sa}-${r.sb} nei set inseriti: la partita non è ancora finita.`; err.style.color = 'var(--mut)'; return; }
+  if (!r.finita) {
+    if (!m.ris) { card.querySelector('[data-side=sa]').value = r.sa; card.querySelector('[data-side=sb]').value = r.sb; }
+    err.textContent = `${r.sa}-${r.sb} nei set inseriti: la partita non è ancora finita.`; err.style.color = 'var(--mut)'; return;
+  }
   err.style.color = '';
   m.ris = { tipo: 'normale', sa: r.sa, sb: r.sb, parziali: r.set };
-  delete bozze[id]; aperti.delete(id);
-  salva(); renderTurni(); renderTesta();
+  delete bozze[id];
+  salva(); rinfresca(); renderTesta();
 }
 
 function aggiungiAtleta(nome, societa, ranking, extra = {}) {
@@ -686,12 +705,6 @@ $('v-turni').addEventListener('click', async e => {
     if (ok === 1) { t.turni.pop(); turnoVisto = t.turni.length; salva(); renderTutto(); }
   }
   if (act === 'cancella') { const card = b.closest('[data-m]'); const m = t.turni[turnoVisto - 1].abbinamenti.find(x => x.id === card.dataset.m); m.ris = null; delete bozze[m.id]; salva(); renderTurni(); }
-  if (act === 'parz') {
-    const id = b.closest('[data-m]').dataset.m;
-    if (aperti.has(id)) aperti.delete(id); else aperti.add(id);
-    renderTurni();
-    if (aperti.has(id)) document.getElementById(`pa-${id}-0`)?.focus();
-  }
   if (act === 'tavoli') {
     const tav = Math.max(1, t.cfg.tavoli | 0);
     t.turni[turnoVisto - 1].abbinamenti.forEach((m, k) => { m.tavolo = (k % tav) + 1; m.batteria = Math.floor(k / tav) + 1; });
@@ -774,7 +787,7 @@ $('listaAtleti').addEventListener('click', async e => {
   if (ok === 1) { t.atleti = t.atleti.filter(a => a.id !== id); salva(); renderAtleti(); renderTesta(); }
 });
 
-const campiCfg = { cTurni: ['turni', 1], cTavoli: ['tavoli', 1], cBestOf: ['bestOf', 1], cSetPunti: ['puntiSet', 1], cPV: ['pV'], cPS: ['pS'], cPSet: ['pSet'], cPBye: ['pBye'], cPF: ['pForfait'] };
+const campiCfg = { cTurni: ['turni', 1], cTavoli: ['tavoli', 1], cBestOf: ['bestOf', 1], cSetPunti: ['puntiSet', 1], cPV: ['pV'], cPN: ['pN'], cPS: ['pS'], cPSet: ['pSet'], cPBye: ['pBye'], cPF: ['pForfait'] };
 $('v-impostazioni').addEventListener('change', e => {
   const t = T(), id = e.target.id, c = t.cfg;
   if (id === 'cNome') t.nome = e.target.value.trim() || 'Torneo';

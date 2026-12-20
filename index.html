@@ -192,7 +192,7 @@ function renderTurno() {
   const carte = ordinati.map(m => {
     const e = Engine.esito(m, T.cfg);
     const ris = !e ? '<span>in corso</span>' : e.wo ? `<b>${e.vincitore ? 'Forfait' : '—'}</b><span>${e.vincitore ? 'vince ' + esc(nick(e.vincitore === 'a' ? m.a : m.b) || nomeDi(e.vincitore === 'a' ? m.a : m.b)) : 'assenti entrambi'}</span>`
-      : `<b>${e.setA} – ${e.setB}</b><span>${e.parziali ? e.parziali.map(s => s.join('-')).join('  ') : ''}</span>`;
+      : `<b>${e.setA} – ${e.setB}${e.pari ? ' <small>pari</small>' : ''}</b><span>${e.parziali ? e.parziali.map(s => s.join('-')).join('  ') : ''}</span>`;
     return `<article class="m ${mio && [m.a, m.b].includes(mio.a) ? 'mio' : ''}">
       <div class="mh"><b>Tavolo ${m.tavolo}</b><span>${m.batteria > 1 || r.abbinamenti.length > T.cfg.tavoli ? 'batteria ' + m.batteria : ''}</span></div>
       <div class="tbl">${giocatore(m.a, 'a', e, st)}<i class="net"></i>${giocatore(m.b, 'b', e, st)}</div>
@@ -208,12 +208,13 @@ function renderTurno() {
 function renderClassifica() {
   const cl = Engine.classifica(T);
   const crit = (T.cfg.spareggi || []).filter(c => Engine.SPAREGGI[c]);
+  const conPari = Engine.ammettePareggio(T.cfg.bestOf) || cl.some(c => c.pareggi);
   $('app').innerHTML = `<h2 class="head2">${T.turni.length ? 'Classifica' : 'Iscritti'}</h2>
     <p class="sub">${T.turni.length ? `Dopo ${T.turni.length} ${T.turni.length === 1 ? "turno" : "turni"}. Spareggi: ${crit.map(c => Engine.SPAREGGI[c]).join(', ') || 'nessuno'}.` : 'Ordine di partenza in base al ranking FITeT.'}</p>
-    <div class="scroll"><table><thead><tr><th class="n">Pos</th><th>Atleta</th><th class="n">Punti</th>${crit.map(c => `<th class="n hide-s" title="${esc(Engine.SPAREGGI[c])}">${esc(Engine.SIGLE[c])}</th>`).join('')}<th class="n">V-P</th><th class="n hide-s">Set</th></tr></thead><tbody>
+    <div class="scroll"><table><thead><tr><th class="n">Pos</th><th>Atleta</th><th class="n">Punti</th>${crit.map(c => `<th class="n hide-s" title="${esc(Engine.SPAREGGI[c])}">${esc(Engine.SIGLE[c])}</th>`).join('')}<th class="n">${conPari ? 'V-N-P' : 'V-P'}</th><th class="n hide-s">Set</th></tr></thead><tbody>
     ${cl.map(c => { const a = T.atleti.find(x => x.id === c.id); const n = nick(c.id); return `<tr class="${mio && mio.a === c.id ? 'mio' : ''}"><td class="n pos">${c.pos}</td>
       <td><div class="chi">${avatar(profili[c.id]?.avatar, a.nome, 36)}<div><b>${esc(n || a.nome)}</b>${a.stato === 'ritirato' ? ' (ritirato)' : ''}<small>${n ? esc(a.nome) + ' · ' : ''}${esc(a.societa || '')}</small></div></div></td>
-      <td class="n pt">${fmt(c.punti)}</td>${(c.spareggi || []).map(v => `<td class="n hide-s">${fmt(v)}</td>`).join('')}<td class="n">${c.vittorie}-${c.sconfitte}</td><td class="n hide-s">${c.setV}-${c.setP}</td></tr>`; }).join('')}
+      <td class="n pt">${fmt(c.punti)}</td>${(c.spareggi || []).map(v => `<td class="n hide-s">${fmt(v)}</td>`).join('')}<td class="n">${conPari ? `${c.vittorie}-${c.pareggi}-${c.sconfitte}` : `${c.vittorie}-${c.sconfitte}`}</td><td class="n hide-s">${c.setV}-${c.setP}</td></tr>`; }).join('')}
     </tbody></table></div>`;
 }
 
