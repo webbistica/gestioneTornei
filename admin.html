@@ -82,6 +82,9 @@ section[hidden]{display:none}
 .byec b{font-family:"Barlow Semi Condensed",sans-serif;font-size:22px}
 .bar{z-index:5;position:relative;background:var(--bg);border-top:1px solid var(--line);margin-top:20px;padding:12px 0}
 .warn{background:light-dark(#fff1e8,#3a1d0c);border-left:4px solid var(--acc);padding:10px 14px;border-radius:6px;margin:12px 0}
+.prop{background:light-dark(#fff1e8,#3a1d0c);border-left:4px solid var(--acc);padding:8px 12px;border-radius:6px;margin-top:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.prop b{font-variant-numeric:tabular-nums}.prop small{display:block;color:var(--mut)}
+.badge{display:inline-block;min-width:20px;padding:0 6px;border-radius:10px;background:var(--acc);color:#1b0b00;font-size:12px;line-height:20px;margin-left:6px;text-align:center}
 .scroll{overflow-x:auto}
 table{border-collapse:collapse;width:100%}
 th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
@@ -361,6 +364,58 @@ async function avviaOnline() {
   sessione = data.session;
   sb.auth.onAuthStateChange((_e, s) => { const prima = !!sessione; sessione = s; if (!!s !== prima) { if (s) sincronizza(); if (vista === 'online') renderOnline(); } });
   if (sessione) sincronizza();
+  sb.channel('proposte').on('postgres_changes', { event: '*', schema: 'public', table: 'proposte' }, p => {
+    const r = p.new?.torneo_id ? p.new : p.old;
+    if (!r?.torneo_id || !S.tornei[r.torneo_id]) return;
+    if (p.eventType === 'DELETE') { if (proposte[r.torneo_id]) delete proposte[r.torneo_id][r.match_id]; }
+    else (proposte[r.torneo_id] = proposte[r.torneo_id] || {})[r.match_id] = r;
+    dopoProposte();
+  }).subscribe();
+  setInterval(() => { if (sessione && !document.hidden) caricaProposte(); }, 60000);
+}
+
+/* ---------- Risultati proposti dai giocatori (da approvare) ---------- */
+const proposte = {};   // torneo_id -> match_id -> proposta
+async function caricaProposte() {
+  const ids = Object.values(S.tornei).filter(t => t.online).map(t => t.id);
+  if (!sb || !sessione || !ids.length) return;
+  const { data, error } = await sb.from('proposte').select('*').in('torneo_id', ids);
+  if (error) return;
+  for (const id of ids) proposte[id] = {};
+  for (const r of data) proposte[r.torneo_id][r.match_id] = r;
+  dopoProposte();
+}
+function dopoProposte() {
+  aggiornaBadge();
+  if (vista === 'turni' && !document.activeElement?.closest?.('#v-turni input, #v-turni select')) renderTurni();
+}
+/* Proposte ancora valide: partita del torneo senza risultato. Le altre si cancellano. */
+function proposteAperte(t) {
+  const out = {};
+  for (const [mid, p] of Object.entries(proposte[t.id] || {})) {
+    const m = t.turni.flatMap(r => r.abbinamenti).find(x => x.id === mid);
+    if (m && !m.ris) out[mid] = p; else eliminaProposta(t, mid);
+  }
+  return out;
+}
+const nProposte = t => Object.keys(proposteAperte(t)).length;
+function aggiornaBadge() {
+  const t = T(); if (!t) return;
+  const n = nProposte(t), tab = document.querySelector('nav [data-tab=turni]');
+  tab.innerHTML = 'Turni' + (n ? `<span class="badge" title="Risultati proposti dai giocatori">${n}</span>` : '');
+}
+function eliminaProposta(t, mid) {
+  if (!proposte[t.id]?.[mid]) return;
+  delete proposte[t.id][mid];
+  if (sb && sessione) sb.from('proposte').delete().eq('torneo_id', t.id).eq('match_id', mid).then(() => {});
+}
+function boxProposta(t, m) {
+  const p = proposteAperte(t)[m.id];
+  if (!p) return '';
+  const pz = Array.isArray(p.parziali) && p.parziali.length ? p.parziali.map(s => s.join('-')).join(', ') : '';
+  const ora = new Date(p.creato).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+  return `<div class="prop"><div><b>Proposto: ${p.sa} – ${p.sb}</b>${pz ? ` <span class="pzs">(${esc(pz)})</span>` : ''}<small>inserito da ${esc(nomeDi(t, p.atleta_id))} alle ${ora}</small></div>
+    <div class="row"><button class="pri" data-act="approva">Approva</button><button data-act="rifiuta">Rifiuta</button></div></div>`;
 }
 /* Porta sul dispositivo i tornei online più recenti (es. aggiornati da un altro computer). */
 async function sincronizza() {
@@ -375,6 +430,7 @@ async function sincronizza() {
     else if ((loc.aggiornato || 0) > (rem.aggiornato || 0) && loc.online) pianificaPubblica(r.id);
   }
   if (arrivati) { salvaLocale(); renderTutto(); }
+  caricaProposte();
   if (Object.values(S.tornei).some(t => t.online)) for (const t of Object.values(S.tornei)) if (t.online) inCoda.add(t.id);
   if (inCoda.size) pianificaPubblica([...inCoda][0]);
 }
@@ -447,6 +503,7 @@ function renderTurni() {
     return `<article class="m ${m.ris ? 'ok' : ''}" data-m="${esc(m.id)}">
       <div class="mh"><b>Tavolo ${m.tavolo}</b><span>${m.batteria > 1 ? `batteria ${m.batteria}` : (r.abbinamenti.length > t.cfg.tavoli ? 'batteria 1' : '')}${m.ripetuto ? ' · incontro ripetuto' : ''}</span></div>
       <div class="tbl">${gioc(m.a, 'a')}<i class="net"></i>${gioc(m.b, 'b')}</div>
+      ${boxProposta(t, m)}
       <div class="rs">
         <select id="sa-${esc(m.id)}" data-side="sa" aria-label="Set vinti da ${esc(nomeDi(t, m.a))}" ${wo ? 'disabled' : ''}>${setOpz('sa')}</select>
         <span>–</span>
@@ -468,7 +525,7 @@ function renderTurni() {
   const batterie = Math.max(...r.abbinamenti.map(m => m.batteria), 1);
   el.innerHTML = `<div class="chips" role="group" aria-label="Turni">${chips}</div>
     <h2 class="head2">Turno ${turnoVisto} di ${t.cfg.turni}</h2>
-    <p class="sub">${fatti} di ${r.abbinamenti.length} risultati inseriti${batterie > 1 ? ` · ${batterie} batterie su ${t.cfg.tavoli} tavoli` : ''}${turnoVisto < n ? ' · modificare un risultato qui aggiorna la classifica ma non gli accoppiamenti già fatti' : ''}</p>
+    <p class="sub">${fatti} di ${r.abbinamenti.length} risultati inseriti${nProposte(t) ? ` · <b>${nProposte(t)} ${nProposte(t) === 1 ? 'risultato proposto' : 'risultati proposti'} dai giocatori da approvare</b>` : ''}${batterie > 1 ? ` · ${batterie} batterie su ${t.cfg.tavoli} tavoli` : ''}${turnoVisto < n ? ' · modificare un risultato qui aggiorna la classifica ma non gli accoppiamenti già fatti' : ''}</p>
     ${r.avvisi?.length ? `<div class="warn">${r.avvisi.map(esc).join('<br>')}</div>` : ''}
     <div class="grid">${carte}${bye}${ass}</div>
     <div class="row" style="margin-top:12px"><button data-act="tavoli">Riassegna i tavoli di questo turno</button></div>
@@ -550,6 +607,7 @@ function renderImpostazioni() {
 function renderTutto() {
   if (!T()) { S.corrente = Object.keys(S.tornei)[0]; }
   renderTesta();
+  aggiornaBadge();
   document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === vista)));
   for (const v of ['turni', 'classifica', 'atleti', 'impostazioni', 'online']) $('v-' + v).hidden = v !== vista;
   if (vista === 'turni') renderTurni();
@@ -702,7 +760,23 @@ $('v-turni').addEventListener('click', async e => {
   if (act === 'annulla') {
     const k = t.turni.length, conRis = t.turni[k - 1].abbinamenti.filter(m => m.ris).length;
     const ok = await chiedi(`Annullare il turno ${k}?`, `<p>Gli accoppiamenti del turno ${k}${conRis ? ` e i ${conRis} risultati già inseriti` : ''} verranno cancellati. Potrai rigenerarlo subito dopo.</p>`, [{ t: 'Tieni il turno' }, { t: 'Annulla turno', cls: 'pri' }]);
-    if (ok === 1) { t.turni.pop(); turnoVisto = t.turni.length; salva(); renderTutto(); }
+    if (ok === 1) { const r = t.turni.pop(); for (const m of r.abbinamenti) eliminaProposta(t, m.id); turnoVisto = t.turni.length; salva(); renderTutto(); }
+  }
+  if (act === 'approva' || act === 'rifiuta') {
+    const card = b.closest('[data-m]'); const m = t.turni[turnoVisto - 1].abbinamenti.find(x => x.id === card.dataset.m);
+    const p = proposteAperte(t)[m.id]; if (!p) return;
+    if (act === 'approva') {
+      const parz = Array.isArray(p.parziali) && p.parziali.length ? p.parziali : null;
+      const er = parz ? Engine.analizzaParziali(parz, t.cfg.bestOf, t.cfg.puntiSet || 11) : null;
+      const e = Engine.erroreRisultato(p.sa, p.sb, t.cfg.bestOf) || er?.errore || (er && (er.sa !== p.sa || er.sb !== p.sb) ? 'set e punteggi non coincidono' : null);
+      if (e) { avvisa('Risultato non valido', `Il risultato proposto non è valido (${e}). Rifiutalo o inseriscilo a mano.`); return; }
+      m.ris = { tipo: 'normale', sa: p.sa, sb: p.sb, ...(parz ? { parziali: parz } : {}) };
+      delete bozze[m.id];
+      salva();
+    }
+    eliminaProposta(t, m.id);
+    renderTurni(); renderTesta(); aggiornaBadge();
+    return;
   }
   if (act === 'cancella') { const card = b.closest('[data-m]'); const m = t.turni[turnoVisto - 1].abbinamenti.find(x => x.id === card.dataset.m); m.ris = null; delete bozze[m.id]; salva(); renderTurni(); }
   if (act === 'tavoli') {

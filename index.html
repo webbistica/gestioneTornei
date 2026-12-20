@@ -84,6 +84,14 @@ tr.mio{background:light-dark(#fff1e8,#3a1d0c)}
 .pick button[aria-pressed=true]{outline:3px solid var(--acc);outline-offset:1px}
 .pick .col{width:44px;border:0}
 .err{color:var(--bad);font-size:14px;min-height:1em;margin:0}
+.prop{margin-top:10px;padding:8px 12px;border-radius:8px;background:light-dark(#fff1e8,#3a1d0c);font-size:14px}
+.ins{margin-top:12px;display:grid;gap:10px}
+.pzg{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
+.pzg div{display:flex;align-items:center;gap:6px}
+.pzg span{font-size:13px;color:var(--mut);width:22px}
+.pzg input{width:54px;text-align:center;padding:4px}
+.rs{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.rs select{width:70px}
 .ok{color:var(--ok);font-size:14px;margin:0}
 .empty{padding:30px;text-align:center;border:2px dashed var(--line);border-radius:14px;color:var(--mut)}
 .live{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:#d3e2f7}
@@ -119,7 +127,7 @@ const $ = id => document.getElementById(id);
 const par = new URLSearchParams(location.search);
 const ID = par.get('t');
 const sb = Comune.client();
-let T = null, profili = {}, turnoVisto = null, errore = '';
+let T = null, profili = {}, proposte = {}, turnoVisto = null, errore = '', inserendo = null;
 const MIO = 'pp-mio-' + ID;
 let mio = (() => { try { return JSON.parse(localStorage.getItem(MIO)) || null; } catch (e) { return null; } })();
 // Il QR personale porta ?a=<atleta>&c=<codice>: lo usiamo una volta e lo togliamo dall'indirizzo.
@@ -139,10 +147,13 @@ async function carica() {
     if (error) errore = 'Non riesco a leggere i tornei: ' + error.message;
     return renderElenco(data || []);
   }
-  const [t, p] = await Promise.all([
+  const [t, p, q] = await Promise.all([
     sb.from('tornei').select('dati').eq('id', ID).maybeSingle(),
     sb.from('profili').select('atleta_id,nickname,motto,avatar').eq('torneo_id', ID),
+    sb.from('proposte').select('*').eq('torneo_id', ID),
   ]);
+  proposte = {};
+  for (const r of q.data || []) proposte[r.match_id] = r;
   if (t.error) errore = 'Errore di collegamento: ' + t.error.message;
   else if (!t.data) errore = 'Torneo non trovato. Controlla il link o il QR code.';
   else { T = t.data.dati; errore = ''; }
@@ -170,6 +181,7 @@ function testa() {
 }
 
 function render() {
+  if (inserendo && vista() === 'turno' && T) { testa(); return; } // non cancellare il modulo mentre si scrive
   if (errore || !T) { $('app').innerHTML = `<p class="err">${esc(errore || 'Caricamento…')}</p>`; $('meta').textContent = ''; return; }
   testa();
   const v = vista();
@@ -177,6 +189,59 @@ function render() {
   else if (v === 'giocatori') renderGiocatori();
   else if (v === 'profilo') renderProfilo();
   else renderTurno();
+}
+
+/* Risultato inserito da un giocatore: in attesa dell'organizzatore. */
+const loggato = () => mio && !mio.daVerificare;
+function zonaProposta(m, ultimo) {
+  if (m.ris) return '';
+  const p = proposte[m.id];
+  const mia = ultimo && loggato() && [m.a, m.b].includes(mio.a);
+  const pz = p && Array.isArray(p.parziali) && p.parziali.length ? ` (${p.parziali.map(s => s.join('-')).join(', ')})` : '';
+  const attesa = p ? `<div class="prop">In attesa di approvazione: <b>${p.sa} – ${p.sb}</b>${esc(pz)}, inserito da ${esc(nick(p.atleta_id) || nomeDi(p.atleta_id))}</div>` : '';
+  if (!mia) return attesa;
+  if (inserendo !== m.id) return attesa + `<div style="margin-top:10px"><button class="pri" data-ins="${esc(m.id)}">${p ? 'Correggi il risultato' : 'Inserisci il risultato'}</button></div>`;
+  const bo = T.cfg.bestOf, need = Engine.setPerVincere(bo);
+  const parz = (p && Array.isArray(p.parziali) ? p.parziali : []);
+  const opz = (side, v) => ['', ...Array.from({ length: need + 1 }, (_, i) => i)].map(x => `<option value="${x}" ${p && x !== '' && p[side] === x ? 'selected' : ''}>${x === '' ? '–' : x}</option>`).join('');
+  return attesa + `<form class="ins" data-form="${esc(m.id)}">
+    <div class="note" style="margin:0">Punteggi dei set: a sinistra ${esc(nick(m.a) || nomeDi(m.a))}, a destra ${esc(nick(m.b) || nomeDi(m.b))}</div>
+    <div class="pzg">${Array.from({ length: bo }, (_, i) => { const v = parz[i] || ['', '']; return `<div><span>${i + 1}°</span><input data-pz="0" data-i="${i}" type="number" inputmode="numeric" min="0" value="${esc(v[0])}" aria-label="Set ${i + 1}, punti di ${esc(nomeDi(m.a))}"><span style="width:auto">–</span><input data-pz="1" data-i="${i}" type="number" inputmode="numeric" min="0" value="${esc(v[1])}" aria-label="Set ${i + 1}, punti di ${esc(nomeDi(m.b))}"></div>`; }).join('')}</div>
+    <div class="rs"><span class="note" style="margin:0">Set</span><select data-side="sa" aria-label="Set vinti da ${esc(nomeDi(m.a))}">${opz('sa')}</select><span>–</span><select data-side="sb" aria-label="Set vinti da ${esc(nomeDi(m.b))}">${opz('sb')}</select></div>
+    <p class="err"></p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="pri" type="submit">Invia all'organizzatore</button><button type="button" data-annulla>Annulla</button></div>
+  </form>`;
+}
+function leggiParziali(f) {
+  const arr = Array.from({ length: T.cfg.bestOf }, (_, i) => [0, 1].map(k => { const v = f.querySelector(`[data-pz="${k}"][data-i="${i}"]`).value; return v === '' ? '' : +v; }));
+  while (arr.length && arr[arr.length - 1][0] === '' && arr[arr.length - 1][1] === '') arr.pop();
+  return arr;
+}
+async function inviaProposta(f) {
+  const mid = f.dataset.form, err = f.querySelector('.err');
+  err.textContent = '';
+  const arr = leggiParziali(f);
+  let sa, sb2, parziali = null;
+  if (arr.length) {
+    if (arr.some(s => s[0] === '' || s[1] === '')) { err.textContent = 'Completa i punteggi di ogni set inserito.'; return; }
+    const r = Engine.analizzaParziali(arr, T.cfg.bestOf, T.cfg.puntiSet || 11);
+    if (r.errore) { err.textContent = r.errore; return; }
+    if (!r.finita) { err.textContent = `${r.sa}-${r.sb}: la partita non è ancora finita.`; return; }
+    sa = r.sa; sb2 = r.sb; parziali = r.set;
+  } else {
+    const va = f.querySelector('[data-side=sa]').value, vb = f.querySelector('[data-side=sb]').value;
+    if (va === '' || vb === '') { err.textContent = 'Inserisci i punteggi dei set oppure almeno i set vinti.'; return; }
+    sa = +va; sb2 = +vb;
+    const e = Engine.erroreRisultato(sa, sb2, T.cfg.bestOf);
+    if (e) { err.textContent = e; return; }
+  }
+  const btn = f.querySelector('[type=submit]'); btn.disabled = true;
+  const { data, error } = await sb.rpc('proponi_risultato', { p_torneo: ID, p_atleta: mio.a, p_codice: mio.c, p_match: mid, p_sa: sa, p_sb: sb2, p_parziali: parziali });
+  btn.disabled = false;
+  if (error) { err.textContent = error.message; return; }
+  if (data === false) { err.textContent = 'Il tuo codice non è più valido: rientra dalla scheda Profilo.'; return; }
+  proposte[mid] = { match_id: mid, atleta_id: mio.a, sa, sb: sb2, parziali, creato: new Date().toISOString() };
+  inserendo = null; render();
 }
 
 function giocatore(id, lato, e, st, seed) {
@@ -206,7 +271,7 @@ function renderTurno() {
     return `<article class="m ${mio && [m.a, m.b].includes(mio.a) ? 'mio' : ''}">
       <div class="mh"><b>Tavolo ${m.tavolo}</b><span>${m.batteria > 1 || r.abbinamenti.length > T.cfg.tavoli ? 'batteria ' + m.batteria : ''}</span></div>
       <div class="tbl">${giocatore(m.a, 'a', e, st)}<i class="net"></i>${giocatore(m.b, 'b', e, st)}</div>
-      <div class="ris">${ris}</div></article>`;
+      <div class="ris">${ris}</div>${zonaProposta(m, turnoVisto === n)}</article>`;
   }).join('');
   const bye = r.bye ? `<div class="byec"><b>Riposa</b><span>${esc(nick(r.bye) || nomeDi(r.bye))} (bye, ${fmt(T.cfg.pBye)} pt)</span></div>` : '';
   $('app').innerHTML = `${n > 1 ? `<div class="chips">${T.turni.map((_, i) => `<a href="#turno" data-n="${i + 1}" aria-current="${i + 1 === turnoVisto}">T${i + 1}</a>`).join('')}</div>` : ''}
@@ -259,7 +324,7 @@ function renderProfilo() {
   const st = Engine.calcola(T);
   const cl = Engine.classifica(T).find(c => c.id === a.id);
   $('app').innerHTML = `<h2 class="head2">Ciao ${esc(bozza.nickname || a.nome.split(' ')[0])}</h2>
-    <p class="sub">${T.turni.length ? `Sei ${cl.pos}° con ${fmt(st[a.id].punti)} punti.` : 'Il torneo non è ancora iniziato.'} Il tuo profilo è visibile a tutti i partecipanti.</p>
+    <p class="sub">${T.turni.length ? `Sei ${cl.pos}° con ${fmt(st[a.id].punti)} punti.` : 'Il torneo non è ancora iniziato.'} Il tuo profilo è visibile a tutti i partecipanti. Dalla scheda Turno puoi anche inserire il risultato della tua partita: lo approva l'organizzatore.</p>
     <div class="panel"><form class="form" id="fProf">
       <div class="chi">${avatar(bozza.emoji + '|' + bozza.colore, a.nome, 72)}<div><b>${esc(bozza.nickname || a.nome)}</b><small>${esc(a.nome)} · ${esc(a.societa || '')}</small></div></div>
       <label>Nickname<input id="pNick" maxlength="24" value="${esc(bozza.nickname)}" placeholder="come vuoi essere chiamato"></label>
@@ -299,13 +364,29 @@ async function accedi(e) {
 }
 function esci() { mio = null; bozza = null; try { localStorage.removeItem(MIO); } catch (e) {} renderProfilo(); }
 
-$('app').addEventListener('click', e => { const c = e.target.closest('.chips [data-n]'); if (c) { e.preventDefault(); turnoVisto = +c.dataset.n; renderTurno(); } });
-addEventListener('hashchange', () => { if (vista() === 'turno') turnoVisto = null; render(); window.scrollTo(0, 0); });
+$('app').addEventListener('click', e => {
+  const c = e.target.closest('.chips [data-n]'); if (c) { e.preventDefault(); inserendo = null; turnoVisto = +c.dataset.n; renderTurno(); return; }
+  const i = e.target.closest('[data-ins]'); if (i) { inserendo = i.dataset.ins; renderTurno(); document.querySelector(`[data-form="${CSS.escape(inserendo)}"] input`)?.focus(); return; }
+  if (e.target.closest('[data-annulla]')) { inserendo = null; render(); }
+});
+$('app').addEventListener('submit', e => { const f = e.target.closest('[data-form]'); if (f) { e.preventDefault(); inviaProposta(f); } });
+$('app').addEventListener('input', e => {
+  const f = e.target.closest('[data-form]'); if (!f || e.target.dataset.pz === undefined) return;
+  const arr = leggiParziali(f).filter(s => s[0] !== '' && s[1] !== '');
+  const r = Engine.analizzaParziali(arr, T.cfg.bestOf, T.cfg.puntiSet || 11);
+  if (!r.errore) { f.querySelector('[data-side=sa]').value = r.sa; f.querySelector('[data-side=sb]').value = r.sb; }
+});
+addEventListener('hashchange', () => { inserendo = null; if (vista() === 'turno') turnoVisto = null; render(); window.scrollTo(0, 0); });
 
 carica();
 if (sb && ID) {
   sb.channel('torneo-' + ID)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'tornei', filter: `id=eq.${ID}` }, p => { if (p.new?.dati) { const prima = T?.turni.length; T = p.new.dati; if (T.turni.length !== prima) turnoVisto = null; if (vista() !== 'profilo') render(); else testa(); } })
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'proposte' }, p => {
+      const r = p.new?.torneo_id ? p.new : p.old; if (!r || r.torneo_id !== ID) return;
+      if (p.eventType === 'DELETE') delete proposte[r.match_id]; else proposte[r.match_id] = r;
+      if (vista() === 'turno') render();
+    })
     .on('postgres_changes', { event: '*', schema: 'public', table: 'profili', filter: `torneo_id=eq.${ID}` }, p => { if (p.new?.atleta_id) profili[p.new.atleta_id] = p.new; else if (p.old?.atleta_id) delete profili[p.old.atleta_id]; if (vista() !== 'profilo') render(); })
     .subscribe();
   setInterval(() => { if (vista() !== 'profilo' && !document.hidden) carica(); }, 60000);

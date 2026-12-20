@@ -16,8 +16,9 @@ Gestione di tornei di tennistavolo a sistema svizzero (accoppiamenti in stile ol
 ## Durante il torneo
 
 1. Crea il torneo (o importa il JSON esportato dalla versione precedente), iscrivi gli atleti.
-2. Scheda **Online**: spunta *Pubblica online*, premi *Genera codici*, poi *Stampa foglietti* (uno per atleta, con QR personale) e *Stampa QR da appendere*.
+2. Scheda **Online**: spunta *Pubblica online*, premi *Genera codici* e comunica a ogni atleta il suo codice (*Copia messaggio*, *Copia elenco codici* o, facoltativo, *Stampa foglietti*). Appendi il QR unico con *Stampa QR da appendere*.
 3. Da qui in poi ogni modifica (turni, risultati, atleti) viene pubblicata da sola in pochi secondi.
+4. I giocatori entrati col proprio codice possono proporre il risultato della loro partita del turno in corso. La proposta compare nella scheda **Turni** (con un contatore sulla scheda) e diventa ufficiale solo quando l'organizzatore preme *Approva*. Tieni aperta la pagina organizzatore durante il torneo.
 
 ## Privacy
 
@@ -41,7 +42,7 @@ node test/sim.js    # 400 tornei simulati: nessuna ripetizione, bye unico, coper
 | `js/engine.js` | Motore: accoppiamenti (matching di peso massimo, algoritmo di Edmonds), punteggi, spareggi, classifica. Senza dipendenze, gira anche in Node. |
 | `js/comune.js` | Funzioni condivise: avatar, istantanea pubblica, client Supabase, codici, QR. |
 | `js/fitet.js` | Classifica FITeT incorporata, generata da `tools/build-fitet.py` a partire da `dati/fitet/`. |
-| `supabase/schema.sql` | Tabelle, regole di accesso (RLS) e funzioni `verifica_codice` / `salva_profilo`. Si può rieseguire senza perdere dati. |
+| `supabase/schema.sql` | Tabelle, regole di accesso (RLS) e funzioni `verifica_codice` / `salva_profilo` / `proponi_risultato`. Si può rieseguire senza perdere dati: rieseguilo dopo ogni aggiornamento che lo modifica. |
 | `test/` | Test del motore (`test.js`, `sim.js`, `r2.js`) e test dell'interfaccia con Playwright e un finto Supabase (`ui-online.js`, `ui-print.js`, `mock-supabase.js`). |
 | `versione-claude/torneo.html` | La versione a pagina singola usata dentro Claude, senza parte online. |
 

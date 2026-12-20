@@ -103,8 +103,59 @@ end $$;
 grant execute on function public.verifica_codice(text, text, text) to anon, authenticated;
 grant execute on function public.salva_profilo(text, text, text, text, text, text) to anon, authenticated;
 
+-- Risultati proposti dai giocatori: restano in attesa finché l'organizzatore non li approva
+-- (li copia nel torneo) o li rifiuta. Una proposta per partita: l'ultima sostituisce la precedente.
+create table if not exists public.proposte (
+  torneo_id   text not null references public.tornei (id) on delete cascade,
+  match_id    text not null,
+  atleta_id   text not null,               -- chi l'ha inserita
+  sa          int  not null check (sa between 0 and 9),
+  sb          int  not null check (sb between 0 and 9),
+  parziali    jsonb,
+  creato      timestamptz not null default now(),
+  primary key (torneo_id, match_id)
+);
+alter table public.proposte enable row level security;
+drop policy if exists proposte_lettura on public.proposte;
+create policy proposte_lettura on public.proposte for select using (true);
+drop policy if exists proposte_organizzatore on public.proposte;
+create policy proposte_organizzatore on public.proposte for delete to authenticated
+  using (exists (select 1 from public.tornei t where t.id = torneo_id and t.owner = auth.uid()));
+
+-- Il giocatore propone il risultato della sua partita del turno in corso (serve il suo codice).
+-- Restituisce false se il codice è sbagliato.
+create or replace function public.proponi_risultato(p_torneo text, p_atleta text, p_codice text, p_match text, p_sa int, p_sb int, p_parziali jsonb)
+returns boolean language plpgsql security definer set search_path = public as $$
+declare ultimo jsonb; m jsonb;
+begin
+  if not public._codice_ok(p_torneo, p_atleta, p_codice) then
+    return false;
+  end if;
+  select dati->'turni'->(jsonb_array_length(dati->'turni') - 1) into ultimo from tornei where id = p_torneo;
+  select x into m from jsonb_array_elements(coalesce(ultimo->'abbinamenti', '[]'::jsonb)) x where x->>'id' = p_match;
+  if m is null or (m->>'a' is distinct from p_atleta and m->>'b' is distinct from p_atleta) then
+    raise exception 'Puoi inserire solo il risultato della tua partita del turno in corso';
+  end if;
+  if m->'ris' is not null and m->'ris' <> 'null'::jsonb then
+    raise exception 'Il risultato di questa partita è già stato registrato';
+  end if;
+  if p_parziali is not null and (jsonb_typeof(p_parziali) <> 'array' or jsonb_array_length(p_parziali) > 9 or length(p_parziali::text) > 400) then
+    raise exception 'Punteggi dei set non validi';
+  end if;
+  insert into proposte (torneo_id, match_id, atleta_id, sa, sb, parziali, creato)
+  values (p_torneo, p_match, p_atleta, p_sa, p_sb, p_parziali, now())
+  on conflict (torneo_id, match_id) do update
+    set atleta_id = excluded.atleta_id, sa = excluded.sa, sb = excluded.sb, parziali = excluded.parziali, creato = now();
+  return true;
+end $$;
+grant execute on function public.proponi_risultato(text, text, text, text, int, int, jsonb) to anon, authenticated;
+
 -- Aggiornamenti in diretta sulla pagina pubblica.
 do $$ begin
   alter publication supabase_realtime add table public.tornei, public.profili;
+exception when others then null;
+end $$;
+do $$ begin
+  alter publication supabase_realtime add table public.proposte;
 exception when others then null;
 end $$;
