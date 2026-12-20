@@ -221,7 +221,7 @@ function renderGiocatori() {
   const seed = Engine.seedIndex(T);
   const att = [...T.atleti].sort((x, y) => seed[x.id] - seed[y.id]);
   const conProfilo = att.filter(a => profili[a.id]).length;
-  $('app').innerHTML = `<h2 class="head2">Giocatori</h2><p class="sub">${att.length} iscritti, ${conProfilo} hanno personalizzato il profilo.</p>
+  $('app').innerHTML = `<h2 class="head2">Giocatori</h2><p class="sub">${att.length} ${att.length === 1 ? 'iscritto' : 'iscritti'}, ${conProfilo} ${conProfilo === 1 ? 'ha' : 'hanno'} personalizzato il profilo.</p>
     <div class="gioc">${att.map(a => { const p = profili[a.id] || {}; return `<div class="card">${avatar(p.avatar, a.nome, 52)}<div><b>${esc(p.nickname || a.nome)}</b><small>${p.nickname ? esc(a.nome) + ' · ' : ''}${esc(a.societa || '')}${a.ranking ? ' · ' + fmt(a.ranking) + ' pt FITeT' : ''}</small>${p.motto ? `<i>“${esc(p.motto)}”</i>` : ''}</div></div>`; }).join('')}</div>`;
 }
 
@@ -264,7 +264,7 @@ function renderProfilo() {
   $('btnEsci').addEventListener('click', esci);
   $('fProf').addEventListener('submit', async e => {
     e.preventDefault(); leggi();
-    const btn = e.submitter; btn.disabled = true;
+    const btn = e.submitter || $('fProf').querySelector('[type=submit]'); btn.disabled = true;
     const { data: salvato, error } = await sb.rpc('salva_profilo', { p_torneo: ID, p_atleta: a.id, p_codice: mio.c, p_nickname: bozza.nickname, p_motto: bozza.motto, p_avatar: bozza.emoji || bozza.colore ? `${bozza.emoji}|${bozza.colore}` : '' });
     btn.disabled = false;
     if (error) { $('errProf').textContent = 'Salvataggio non riuscito: ' + error.message; return; }
