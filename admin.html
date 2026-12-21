@@ -338,6 +338,9 @@ function creaEsempio() {
 /* ---------- Salvataggio locale + cloud ---------- */
 function caricaLocale() {
   try { const x = JSON.parse(localStorage.getItem(LS)); if (x && x.tornei) S = x; } catch (e) {}
+  // Archivio nell'account: versione di ogni torneo già salvato (cloud), modifiche ancora da inviare
+  // (pendenti), tornei eliminati qui da togliere anche dall'account (daEliminare), account a cui si riferiscono (utente).
+  S.cloud = S.cloud || {}; S.pendenti = S.pendenti || {}; S.daEliminare = S.daEliminare || [];
 }
 function salvaLocale() { try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) {} }
 
@@ -346,12 +349,155 @@ let sessione = null, timerPub = null, pubblicando = false;
 function stato(msg) { $('sync').textContent = msg; }
 
 function T() { return S.tornei[S.corrente]; }
+const ora = () => new Date().toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
 function salva(t = T()) {
   if (!t) return;
   t.aggiornato = Date.now();
+  if (!t.esempio) S.pendenti[t.id] = true;
   salvaLocale();
   if (t.online) pianificaPubblica(t.id);
-  else stato('Salvato su questo dispositivo');
+  else stato(usaCloud() ? 'Salvataggio nel tuo account…' : 'Salvato su questo dispositivo');
+  pianificaCloud();
+}
+
+/* ---------- Archivio nell'account: lo stesso torneo da più dispositivi ----------
+   Ogni torneo è salvato per intero nella tabella privata "archivio" con un numero di versione.
+   Si scrive solo se la versione online è quella che questo dispositivo conosce: se un altro
+   dispositivo l'ha cambiata nel frattempo si chiede quale tenere, invece di sovrascrivere.
+   Il browser resta la copia di lavoro: senza rete si continua e si invia quando torna. */
+let cloudOk = null, timerCloud = null, inviando = false, daRicaricare = false, timerRicarica = null;
+const usaCloud = () => !!(sb && sessione && cloudOk !== false);
+function pianificaCloud(ms = 800) {
+  if (!usaCloud() || (!Object.keys(S.pendenti).length && !S.daEliminare.length)) return;
+  clearTimeout(timerCloud);
+  timerCloud = setTimeout(inviaCloud, ms);
+}
+async function inviaCloud() {
+  if (!usaCloud() || cloudOk !== true) return;
+  if (inviando) return;
+  inviando = true;
+  let ok = true;
+  try {
+    for (const id of [...S.daEliminare]) {
+      const r = await sb.from('archivio').delete().eq('id', id);
+      if (r.error) throw r.error;
+      S.daEliminare = S.daEliminare.filter(x => x !== id);
+    }
+    for (const id of Object.keys(S.pendenti)) {
+      const t = S.tornei[id];
+      if (!t || t.esempio) { delete S.pendenti[id]; continue; }
+      const v = S.cloud[id] || 0, quando = t.aggiornato;
+      const riga = { nome: String(t.nome || 'Torneo').slice(0, 120), dati: t, aggiornato: new Date().toISOString() };
+      const r = v
+        ? await sb.from('archivio').update({ ...riga, versione: v + 1 }).eq('id', id).eq('versione', v).select('versione')
+        : await sb.from('archivio').insert({ id, ...riga, versione: 1 }).select('versione');
+      const doppio = r.error && (r.error.code === '23505' || /duplicate/i.test(r.error.message || ''));
+      if (r.error && !doppio) throw r.error;
+      if (doppio || !r.data?.length) { await conflitto(id, doppio); continue; }
+      S.cloud[id] = r.data[0].versione;
+      if (S.tornei[id]?.aggiornato === quando) delete S.pendenti[id];
+    }
+  } catch (e) {
+    ok = false;
+    stato('Salvato su questo dispositivo · non riesco a raggiungere il tuo account (' + (e.message || e) + '): riprovo da solo');
+  }
+  salvaLocale();
+  inviando = false;
+  if (ok && !inCoda.size && !pubblicando) stato(`Salvato nel tuo account alle ${ora()}`);
+  if (daRicaricare) { daRicaricare = false; caricaCloud(); }
+  else if (ok && Object.keys(S.pendenti).length) pianificaCloud(300);
+}
+/* Il torneo è cambiato (o è stato eliminato) su un altro dispositivo mentre qui c'erano modifiche. */
+async function conflitto(id, doppio) {
+  const t = S.tornei[id];
+  const { data, error } = await sb.from('archivio').select('id,versione,dati').eq('id', id).maybeSingle();
+  if (error) throw error;
+  if (!data && doppio) {
+    // Codice già usato da un torneo di un altro account (es. un file esportato da un altro organizzatore):
+    // questo torneo prende un codice nuovo e una pagina pubblica sua.
+    const n = uid();
+    S.tornei[n] = { ...t, id: n }; delete S.tornei[n].online; delete S.tornei[id];
+    delete S.pendenti[id]; delete S.cloud[id]; S.pendenti[n] = true;
+    if (S.corrente === id) S.corrente = n;
+    ridisegna();
+    return;
+  }
+  if (!data) {
+    const ok = await chiedi('Torneo eliminato da un altro dispositivo', `<p>“${esc(t.nome)}” è stato eliminato dal tuo account mentre qui c'erano modifiche non ancora salvate. Vuoi ripristinarlo?</p>`, [{ t: 'Elimina anche qui' }, { t: 'Ripristina', cls: 'pri' }]);
+    if (ok === 1) { S.cloud[id] = 0; return; }
+    delete S.pendenti[id]; delete S.cloud[id]; rimuoviLocale(id); ridisegna();
+    return;
+  }
+  const ok = await chiedi('Modificato anche su un altro dispositivo', `<p>“${esc(t.nome)}” è stato cambiato da un altro dispositivo mentre anche qui c'erano modifiche. Quale versione vuoi tenere? L'altra viene sostituita.</p>`, [{ t: 'Quella dell\'altro dispositivo' }, { t: 'Quella di questo dispositivo', cls: 'pri' }]);
+  if (ok === 1) S.cloud[id] = data.versione;          // al prossimo giro sovrascrive
+  else { applicaRemoto(data); ridisegna(); }
+}
+function applicaRemoto(r) {
+  S.tornei[r.id] = { ...r.dati, id: r.id };
+  S.tornei[r.id].cfg = { ...Engine.cfgDefault(), ...S.tornei[r.id].cfg };
+  S.cloud[r.id] = r.versione;
+  delete S.pendenti[r.id];
+}
+function rimuoviLocale(id) {
+  delete S.tornei[id];
+  if (!Object.keys(S.tornei).length) { const n = nuovoTorneo('Nuovo torneo'); S.tornei[n.id] = n; }
+  if (!S.tornei[S.corrente]) { S.corrente = Object.values(S.tornei).sort((a, b) => (b.aggiornato || 0) - (a.aggiornato || 0))[0].id; turnoVisto = null; }
+}
+/* Ridisegna dopo un aggiornamento arrivato da un altro dispositivo, lasciando il cursore dov'era. */
+function ridisegna() {
+  const id = document.activeElement?.id;
+  renderTutto();
+  const el = id && document.getElementById(id);
+  if (el) el.focus();
+}
+/* Un altro account sullo stesso browser: i tornei del precedente restano nel suo account e qui si tolgono. */
+function cambiaAccount(uid) {
+  for (const id of Object.keys(S.cloud)) delete S.tornei[id];
+  S.cloud = {}; S.daEliminare = [];
+  for (const id of Object.keys(S.pendenti)) if (!S.tornei[id]) delete S.pendenti[id];
+  S.utente = uid;
+  rimuoviLocale(null);
+}
+function pianificaRicarica() { clearTimeout(timerRicarica); timerRicarica = setTimeout(caricaCloud, 400); }
+/* Scarica dall'account i tornei nuovi o cambiati altrove e invia quelli mai salvati. */
+async function caricaCloud() {
+  if (!sb || !sessione) return;
+  if (inviando) { daRicaricare = true; return; }
+  const uid = sessione.user.id, prima = cloudOk;
+  const { data, error } = await sb.from('archivio').select('id,versione');
+  if (error && prima !== null) return;
+  if (error) {
+    if (/archivio|relation|schema cache|42P01|PGRST205/i.test((error.code || '') + ' ' + (error.message || ''))) {
+      cloudOk = false;
+      stato('Salvato su questo dispositivo · per ritrovare i tornei su altri dispositivi esegui supabase/archivio.sql in Supabase');
+      if (vista === 'online') renderOnline();
+    }
+    return;
+  }
+  cloudOk = true;
+  if (prima !== true && vista === 'online') renderOnline();
+  if (S.utente && S.utente !== uid) { cambiaAccount(uid); ridisegna(); }
+  S.utente = uid;
+  const remoti = new Map(data.map(r => [r.id, r.versione]));
+  const nuovi = [...remoti].filter(([id, v]) => !S.pendenti[id] && (!S.tornei[id] || v > (S.cloud[id] || 0))).map(([id]) => id);
+  let cambiato = false;
+  for (const id of Object.keys(S.cloud)) {
+    if (remoti.has(id) || S.pendenti[id] || S.daEliminare.includes(id)) continue;
+    delete S.cloud[id]; rimuoviLocale(id); cambiato = true;          // eliminato da un altro dispositivo
+  }
+  for (const t of Object.values(S.tornei)) if (!t.esempio && !(t.id in S.cloud) && !remoti.has(t.id)) S.pendenti[t.id] = true;
+  if (nuovi.length) {
+    const r = await sb.from('archivio').select('id,versione,dati').in('id', nuovi);
+    if (!r.error) for (const x of r.data) {
+      if (S.pendenti[x.id] && S.tornei[x.id]) continue;             // modificato qui nel frattempo
+      applicaRemoto(x); cambiato = true;
+    }
+    if (T()?.esempio) { const vero = Object.values(S.tornei).filter(t => !t.esempio).sort((a, b) => (b.aggiornato || 0) - (a.aggiornato || 0))[0]; if (vero) { S.corrente = vero.id; turnoVisto = null; } }
+  }
+  salvaLocale();
+  if (cambiato) { ridisegna(); caricaProposte(); }
+  if (Object.keys(S.pendenti).length || S.daEliminare.length) pianificaCloud(100);
+  else if (!inCoda.size && !pubblicando) stato(`Salvato nel tuo account · tornei aggiornati alle ${ora()}`);
 }
 const inCoda = new Set();
 function pianificaPubblica(id) {
@@ -371,7 +517,7 @@ async function pubblicaCoda() {
       if (!t || !t.online) continue;
       await pubblica(t);
     }
-    stato(`Salvato e pubblicato online alle ${new Date().toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}`);
+    stato(`Salvato${cloudOk ? ' nel tuo account' : ''} e pubblicato online alle ${ora()}`);
   } catch (e) {
     stato('Salvato su questo dispositivo · pubblicazione non riuscita: ' + (e.message || e) + ' (riprovo alla prossima modifica)');
   }
@@ -388,8 +534,11 @@ async function avviaOnline() {
   if (!sb) return;
   const { data } = await sb.auth.getSession();
   sessione = data.session;
-  sb.auth.onAuthStateChange((_e, s) => { const prima = !!sessione; sessione = s; if (!!s !== prima) { if (s) sincronizza(); if (vista === 'online') renderOnline(); } });
+  sb.auth.onAuthStateChange((_e, s) => { const prima = !!sessione; sessione = s; if (!!s !== prima) { if (s) sincronizza(); else { cloudOk = null; stato('Salvato su questo dispositivo'); } if (vista === 'online') renderOnline(); } });
   if (sessione) sincronizza();
+  sb.channel('archivio').on('postgres_changes', { event: '*', schema: 'public', table: 'archivio' }, () => { if (sessione && cloudOk) pianificaRicarica(); }).subscribe();
+  const risveglio = () => { if (sessione && !document.hidden) { if (cloudOk) pianificaRicarica(); pianificaCloud(100); } };
+  addEventListener('focus', risveglio); addEventListener('online', risveglio); document.addEventListener('visibilitychange', risveglio);
   sb.channel('proposte').on('postgres_changes', { event: '*', schema: 'public', table: 'proposte' }, p => {
     const r = p.new?.torneo_id ? p.new : p.old;
     if (!r?.torneo_id || !S.tornei[r.torneo_id]) return;
@@ -397,7 +546,7 @@ async function avviaOnline() {
     else (proposte[r.torneo_id] = proposte[r.torneo_id] || {})[r.match_id] = r;
     dopoProposte();
   }).subscribe();
-  setInterval(() => { if (sessione && !document.hidden) caricaProposte(); }, 60000);
+  setInterval(() => { if (sessione && !document.hidden) { caricaProposte(); if (cloudOk) caricaCloud(); } }, 60000);
 }
 
 /* ---------- Risultati proposti dai giocatori (da approvare) ---------- */
@@ -443,8 +592,16 @@ function boxProposta(t, m) {
   return `<div class="prop"><div><b>Proposto: ${p.sa} – ${p.sb}</b>${pz ? ` <span class="pzs">(${esc(pz)})</span>` : ''}<small>inserito da ${esc(nomeDi(t, p.atleta_id))} alle ${ora}</small></div>
     <div class="row"><button class="pri" data-act="approva">Approva</button><button data-act="rifiuta">Rifiuta</button></div></div>`;
 }
-/* Porta sul dispositivo i tornei online più recenti (es. aggiornati da un altro computer). */
+/* Dopo l'accesso: archivio dell'account, proposte dei giocatori, pagina pubblica. */
 async function sincronizza() {
+  await caricaCloud();
+  if (cloudOk) {
+    caricaProposte();
+    for (const t of Object.values(S.tornei)) if (t.online) inCoda.add(t.id);
+    if (inCoda.size) pianificaPubblica([...inCoda][0]);
+    return;
+  }
+  // Senza archivio (tabella non ancora creata): come prima, aggiorna dalla copia pubblica.
   const { data, error } = await sb.from('tornei').select('id,dati,aggiornato').eq('owner', sessione.user.id);
   if (error) return;
   let arrivati = 0;
@@ -961,6 +1118,9 @@ $('btnElimina').addEventListener('click', async () => {
   const ok = await chiedi(`Eliminare “${t.nome}”?`, '<p>Il torneo, i suoi atleti e tutti i risultati verranno cancellati definitivamente. Esportalo prima se vuoi tenerne una copia.</p>', [{ t: 'Annulla' }, { t: 'Elimina', cls: 'pri' }]);
   if (ok !== 1) return;
   delete S.tornei[t.id];
+  if (t.id in S.cloud) { S.daEliminare.push(t.id); delete S.cloud[t.id]; }
+  delete S.pendenti[t.id];
+  pianificaCloud(100);
   if (t.online && sb && sessione) { const r = await sb.from('tornei').delete().eq('id', t.id); if (r.error) avvisa('Pagina pubblica non rimossa', r.error.message); }
   if (!Object.keys(S.tornei).length) { const n = nuovoTorneo('Nuovo torneo'); S.tornei[n.id] = n; }
   S.corrente = Object.values(S.tornei).sort((a, b) => (b.aggiornato || 0) - (a.aggiornato || 0))[0].id;
@@ -1012,7 +1172,7 @@ function renderOnline() {
   }
   if (!sessione) {
     el.innerHTML = `<h2 class="head2" style="margin-top:0">Accesso organizzatore</h2>
-      <p class="sub">Accedi per pubblicare i tornei sulla pagina pubblica. I partecipanti non devono registrarsi: usano il QR code e il codice personale.</p>
+      <p class="sub">Accedi per salvare i tornei nel tuo account, ritrovarli su tutti i tuoi dispositivi (computer, telefono, tablet) e pubblicarli sulla pagina pubblica. I partecipanti non devono registrarsi: usano il QR code e il codice personale.</p>
       <div class="panel"><form id="fLogin" class="form">
         <label>Email<input id="lEmail" type="email" autocomplete="username" required></label>
         <label>Password<input id="lPass" type="password" autocomplete="current-password" required minlength="8"></label>
@@ -1035,6 +1195,7 @@ function renderOnline() {
   const codici = t.codici || {};
   const senza = t.atleti.filter(a => !codici[a.id]).length;
   el.innerHTML = `<div class="row sp"><h2 class="head2" style="margin:0">Pagina pubblica</h2><span class="note">Connesso come ${esc(sessione.user.email)} <button id="btnLogout">Esci</button></span></div>
+    <p class="note">${cloudOk === false ? 'I tornei sono salvati solo su questo dispositivo: per ritrovarli anche sugli altri bisogna creare la tabella “archivio” in Supabase (file <code>supabase/archivio.sql</code>).' : 'I tuoi tornei sono salvati nel tuo account: accedendo con la stessa email da un altro dispositivo li ritrovi aggiornati.'}</p>
     ${t.esempio ? `<div class="warn">Questo è il torneo di esempio: per pubblicare crea un torneo tuo con “Nuovo torneo” o importalo.</div>` : `
     <div class="panel">
       <label class="check"><input type="checkbox" id="oOnline" ${t.online ? 'checked' : ''}> <span>Pubblica online “${esc(t.nome)}” e aggiornalo a ogni modifica</span></label>

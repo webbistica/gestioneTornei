@@ -20,6 +20,10 @@ Gestione di tornei di tennistavolo a sistema svizzero (accoppiamenti in stile ol
 3. Da qui in poi ogni modifica (turni, risultati, atleti) viene pubblicata da sola in pochi secondi.
 4. I giocatori entrati col proprio codice possono proporre il risultato della loro partita del turno in corso. La proposta compare nella scheda **Turni** (con un contatore sulla scheda) e diventa ufficiale solo quando l'organizzatore preme *Approva*. Tieni aperta la pagina organizzatore durante il torneo.
 
+## Più dispositivi
+
+Con l'accesso fatto, ogni torneo viene salvato per intero nel tuo account (tabella privata `archivio`, leggibile solo da te). Accedendo con la stessa email da un altro dispositivo (telefono, tablet, altro computer) ritrovi tutti i tuoi tornei e le modifiche arrivano in pochi secondi. Il browser tiene comunque una copia: senza rete si continua a lavorare e i dati vengono inviati quando la connessione torna. Se lo stesso torneo viene cambiato su due dispositivi mentre uno dei due era senza rete, la pagina chiede quale versione tenere. Al primo accesso i tornei già presenti nel browser vengono caricati nell'account. Chi aveva già creato il database deve eseguire una volta [`supabase/archivio.sql`](supabase/archivio.sql) nel SQL Editor.
+
 ## Privacy
 
 Sulla pagina pubblica compaiono nome, società, punti FITeT e risultati; non vengono pubblicate date di nascita né codici. Gli avatar sono emoji e colori, senza foto, quindi vanno bene anche per i minorenni. L'organizzatore può cancellare nickname e motto non appropriati dalla scheda *Online*.
@@ -40,11 +44,12 @@ node test/sim.js    # 400 tornei simulati: nessuna ripetizione, bye unico, coper
 | Percorso | Contenuto |
 |---|---|
 | `js/engine.js` | Motore: accoppiamenti (matching di peso massimo, algoritmo di Edmonds), punteggi, spareggi, classifica. Senza dipendenze, gira anche in Node. |
+| `supabase/archivio.sql` | Solo la tabella privata dei tornei per più dispositivi (già inclusa in `schema.sql`). |
 | `js/comune.js` | Funzioni condivise: avatar, istantanea pubblica, client Supabase, codici, QR. |
 | `js/fitet.js` | Classifica FITeT incorporata, generata da `tools/build-fitet.py` a partire da `dati/fitet/`. |
 | `tools/scarica-fitet.py` | Scarica la classifica regionale dal portale FITeT e aggiorna `dati/fitet/` e `js/fitet.js`. |
 | `supabase/schema.sql` | Tabelle, regole di accesso (RLS) e funzioni `verifica_codice` / `salva_profilo` / `proponi_risultato`. Si può rieseguire senza perdere dati: rieseguilo dopo ogni aggiornamento che lo modifica. |
-| `test/` | Test del motore (`test.js`, `sim.js`, `r2.js`) e test dell'interfaccia con Playwright e un finto Supabase (`ui-online.js`, `ui-print.js`, `mock-supabase.js`). |
+| `test/` | Test del motore (`test.js`, `sim.js`, `r2.js`) e test dell'interfaccia con Playwright e un finto Supabase (`ui-online.js`, `ui-archivio.js` per due dispositivi, `ui-print.js`, `mock-supabase.js`). |
 | `versione-claude/torneo.html` | La versione a pagina singola usata dentro Claude, senza parte online. |
 
 Per i test dell'interfaccia: servi la cartella con un server locale (es. `npx http-server -p 8765 .`), metti `qrcode.js` di `qrcode-generator@1.4.4` in `test/` e lancia `node test/ui-online.js`.

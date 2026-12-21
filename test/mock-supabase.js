@@ -1,14 +1,27 @@
 // Finto client Supabase in memoria (persistito in localStorage) per i test dell'interfaccia.
 (function () {
   const K = '__mockdb';
-  const load = () => JSON.parse(localStorage.getItem(K) || '{"tornei":[],"profili":[],"codici":[],"proposte":[],"sess":null}');
-  const load0 = load;
-  const save = d => localStorage.setItem(K, JSON.stringify(d));
-  const pk = { tornei: ['id'], profili: ['torneo_id', 'atleta_id'], codici: ['torneo_id', 'atleta_id'], proposte: ['torneo_id', 'match_id'] };
+  // Con window.MOCK_REMOTO il database sta fuori dal browser (in un URL servito dal test):
+  // così due contesti, come due dispositivi, condividono gli stessi dati. La sessione resta locale.
+  const vuoto = '{"tornei":[],"profili":[],"codici":[],"proposte":[],"archivio":[]}';
+  const xhr = (m, body) => { const x = new XMLHttpRequest(); x.open(m, window.MOCK_REMOTO, false); x.send(body); return x.responseText; };
+  const load = () => {
+    const d = JSON.parse((window.MOCK_REMOTO ? xhr('GET') : localStorage.getItem(K)) || vuoto);
+    d.archivio = d.archivio || []; d.proposte = d.proposte || [];
+    if (window.MOCK_REMOTO) d.sess = JSON.parse(localStorage.getItem(K + 'sess') || 'null');
+    return d;
+  };
+  const save = d => {
+    if (!window.MOCK_REMOTO) return localStorage.setItem(K, JSON.stringify(d));
+    localStorage.setItem(K + 'sess', JSON.stringify(d.sess)); const { sess, ...resto } = d; xhr('POST', JSON.stringify(resto));
+  };
+  const pk = { tornei: ['id'], profili: ['torneo_id', 'atleta_id'], codici: ['torneo_id', 'atleta_id'], proposte: ['torneo_id', 'match_id'], archivio: ['id'] };
   function builder(table) {
-    const st = { op: 'select', filters: [], rows: null, single: false, lim: null };
+    const st = { op: 'select', filters: [], rows: null, single: false, lim: null, ret: false };
     const b = {
-      select() { return b; }, order() { return b; }, limit(n) { st.lim = n; return b; },
+      select() { if (st.op !== 'select') st.ret = true; return b; },
+      insert(rows) { st.op = 'insert'; st.rows = Array.isArray(rows) ? rows : [rows]; return b; },
+      update(v) { st.op = 'update'; st.val = v; return b; }, order() { return b; }, limit(n) { st.lim = n; return b; },
       eq(c, v) { st.filters.push([c, v]); return b; },
       in(c, v) { st.filters.push([c, v, 'in']); return b; },
       maybeSingle() { st.single = true; return b; },
@@ -17,11 +30,14 @@
       then(res, rej) { return Promise.resolve(run()).then(res, rej); },
     };
     function run() {
-      const d = load(); d.proposte = d.proposte || []; const uid = d.sess?.user.id;
+      const d = load(); const uid = d.sess?.user.id;
+      if (window.MOCK_GUASTO) return { data: null, error: { message: 'Failed to fetch' } };
+      if (table === 'archivio' && window.MOCK_SENZA_ARCHIVIO) return { data: null, error: { code: 'PGRST205', message: "Could not find the table 'public.archivio' in the schema cache" } };
       const match = r => st.filters.every(([c, v, op]) => op === 'in' ? v.includes(r[c]) : r[c] === v);
       if (st.op === 'select') {
         let rows = d[table].filter(match);
         if (table === 'codici') rows = rows.filter(r => d.tornei.some(t => t.id === r.torneo_id && t.owner === uid));
+        if (table === 'archivio') rows = rows.filter(r => r.owner === uid);
         if (st.lim) rows = rows.slice(0, st.lim);
         return { data: st.single ? (rows[0] || null) : rows, error: null };
       }
@@ -34,8 +50,22 @@
           if (i >= 0) d[table][i] = { ...d[table][i], ...row }; else d[table].push(row);
         }
       }
-      if (st.op === 'delete') d[table] = d[table].filter(r => !match(r));
-      save(d); return { data: null, error: null };
+      let out = null;
+      if (st.op === 'insert') {
+        for (const r of st.rows) {
+          const row = { owner: uid, ...r };
+          if (d[table].some(x => pk[table].every(k => x[k] === row[k]))) return { data: null, error: { code: '23505', message: 'duplicate key value violates unique constraint' } };
+          d[table].push(row);
+        }
+        out = st.rows.map(r => ({ ...r }));
+      }
+      if (st.op === 'update') {
+        const own = r => table !== 'archivio' && table !== 'tornei' || r.owner === uid;
+        out = [];
+        d[table] = d[table].map(r => { if (match(r) && own(r)) { const n = { ...r, ...st.val }; out.push(n); return n; } return r; });
+      }
+      if (st.op === 'delete') d[table] = d[table].filter(r => !(match(r) && (table !== 'archivio' || r.owner === uid)));
+      save(d); return { data: st.ret ? out : null, error: null };
     }
     return b;
   }
