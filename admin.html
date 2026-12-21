@@ -31,6 +31,10 @@ label input,label select{color:var(--ink);font-weight:400}
 .hero{background:var(--hero);color:#fff;padding-top:22px;padding-bottom:0}
 .top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
 .top h1{font-size:clamp(32px,5vw,50px)}
+.tit{display:flex;align-items:center;gap:14px}
+.logo{height:64px;max-width:160px;object-fit:contain;background:#fff;border-radius:10px;padding:4px;flex:none}
+.logoPrev{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.logoPrev img{height:80px;max-width:200px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:10px;padding:4px}
 .meta{margin:6px 0 0;color:#d3e2f7;font-size:15px}
 .tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .tools select{background:#0e3a73;border-color:rgba(255,255,255,.35);color:#fff;max-width:240px}
@@ -142,8 +146,9 @@ dialog h3{font-size:26px;margin-bottom:8px}
   <div class="wrap">
     <div class="top">
       <div>
+        <div class="tit"><img id="logo" class="logo" alt="" hidden><div>
         <h1 id="titolo">Torneo svizzero</h1>
-        <p class="meta" id="meta">Caricamento…</p>
+        <p class="meta" id="meta">Caricamento…</p></div></div>
       </div>
       <div class="tools">
         <select id="selTorneo" aria-label="Torneo aperto"></select>
@@ -206,6 +211,9 @@ dialog h3{font-size:26px;margin-bottom:8px}
         <div class="form">
           <label>Nome del torneo<input id="cNome"></label>
           <label>Data<input id="cData" type="date"></label>
+          <div><label for="cLogo">Logo del torneo</label>
+            <div class="logoPrev"><img id="cLogoPrev" alt="Logo attuale" hidden><input id="cLogo" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml"><button type="button" id="btnTogliLogo" hidden>Togli logo</button></div>
+            <p class="note" style="margin:4px 0 0">Viene ridotto a 240 px e salvato insieme al torneo: compare qui, sulla pagina pubblica e nelle stampe.</p></div>
           <label>Numero di turni<input id="cTurni" type="number" min="1" max="30"></label>
           <label>Tavoli disponibili<input id="cTavoli" type="number" min="1" max="200"></label>
           <label>Set ai punti<select id="cSetPunti"><option value="11">11 punti</option><option value="21">21 punti</option></select></label>
@@ -463,6 +471,8 @@ function renderTesta() {
   const lista = Object.values(S.tornei).sort((a, b) => (b.aggiornato || 0) - (a.aggiornato || 0));
   $('selTorneo').innerHTML = lista.map(x => `<option value="${esc(x.id)}" ${x.id === t.id ? 'selected' : ''}>${esc(x.nome || 'Torneo')}</option>`).join('');
   $('notaEsempio').hidden = !t.esempio;
+  const lg = Comune.logoValido(t.logo) ? t.logo : '';
+  $('logo').hidden = !lg; if (lg) $('logo').src = lg; else $('logo').removeAttribute('src');
 }
 
 function renderTurni() {
@@ -560,10 +570,18 @@ function renderClassifica() {
       ${Array.from({ length: fino }, (_, i) => `<td>${cella(c.storia.find(s => s.turno === i + 1))}</td>`).join('')}</tr>`;
   }).join('');
   const testaPodio = cl.slice(0, 3).map(c => esc(atl[c.id].nome));
+  const vis = n ? (el.dataset.vistaCl || 'tabella') : 'tabella';
+  const scelta = `<div class="vist" role="group" aria-label="Vista"><button data-vis="tabella" aria-pressed="${vis === 'tabella'}">Tabella</button><button data-vis="andamento" aria-pressed="${vis === 'andamento'}">Andamento</button></div>`;
+  if (vis === 'andamento') {
+    el.innerHTML = `<div class="row sp"><div><h2 class="head2" style="margin-top:0">Andamento della classifica</h2>
+      <p class="sub">Posizione di ogni atleta dopo ciascuno dei ${n} turni giocati.</p></div><div class="row">${scelta}</div></div>
+      ${Comune.andamento(t, { sel: el.dataset.sceltoCl, nome: id => nomeDi(t, id) })}`;
+    return;
+  }
   el.innerHTML = `<div class="row sp">
       <div><h2 class="head2" style="margin-top:0">${n ? `${testaPodio[0]} in testa con ${fmt(cl[0].punti)} punti` : 'Classifica'}</h2>
       <p class="sub">${n ? `Seguono ${testaPodio.slice(1).join(' e ')}. Spareggi nell'ordine: ${crit.map(c => Engine.SPAREGGI[c]).join(', ') || 'nessuno'}, poi ranking iniziale.` : 'La classifica si riempie dopo il primo turno.'}</p></div>
-      <div class="row">${n ? `<select id="selFino" aria-label="Classifica dopo il turno">${opzFino}</select>` : ''}<button data-act="csv">Scarica CSV</button><button data-act="copia">Copia</button></div>
+      <div class="row">${n ? scelta : ''}${n ? `<select id="selFino" aria-label="Classifica dopo il turno">${opzFino}</select>` : ''}<button data-act="csv">Scarica CSV</button><button data-act="copia">Copia</button></div>
     </div>
     <div class="scroll"><table class="cl" id="tabClassifica"><thead>${testa}</thead><tbody>${righe}</tbody></table></div>
     ${crit.some(c => c === 'diffpunti' || c === 'puntifatti') && cl.some(c => c.senzaParziali) ? `<p class="note"><b>Attenzione:</b> ${cl.reduce((t, c) => t + c.senzaParziali, 0) / 2} partite non hanno i punteggi dei set, quindi non entrano nella differenza punti. I forfait contano come ${t.cfg.puntiSet || 11}-0 in ogni set.</p>` : ''}
@@ -592,6 +610,7 @@ function renderAtleti() {
 function renderImpostazioni() {
   const t = T(), c = t.cfg;
   $('cNome').value = t.nome || ''; $('cData').value = t.data || '';
+  $('cLogoPrev').hidden = !t.logo; if (t.logo) $('cLogoPrev').src = t.logo; $('btnTogliLogo').hidden = !t.logo; $('cLogo').value = '';
   $('cTurni').value = c.turni; $('cTavoli').value = c.tavoli; $('cBestOf').value = c.bestOf; $('cSetPunti').value = c.puntiSet || 11;
   $('cPV').value = c.pV; $('cPN').value = c.pN ?? 0.5; $('cPS').value = c.pS;
   const pari = Engine.ammettePareggio(c.bestOf);
@@ -794,6 +813,8 @@ $('v-classifica').addEventListener('change', e => {
   if (e.target.id === 'selFino') { $('v-classifica').dataset.fino = e.target.value; renderClassifica(); }
 });
 $('v-classifica').addEventListener('click', async e => {
+  const v = e.target.closest('[data-vis]'); if (v) { $('v-classifica').dataset.vistaCl = v.dataset.vis; renderClassifica(); return; }
+  const s = e.target.closest('[data-sel]'); if (s) { $('v-classifica').dataset.sceltoCl = s.dataset.sel; renderClassifica(); return; }
   const b = e.target.closest('[data-act]'); if (!b) return;
   if (b.dataset.act === 'csv') scarica(`classifica-${(T().nome || 'torneo').replace(/[^\w-]+/g, '_')}.csv`, '\ufeff' + csvClassifica(), 'CSV');
   if (b.dataset.act === 'copia') {
@@ -866,6 +887,11 @@ $('v-impostazioni').addEventListener('change', e => {
   const t = T(), id = e.target.id, c = t.cfg;
   if (id === 'cNome') t.nome = e.target.value.trim() || 'Torneo';
   if (id === 'cData') t.data = e.target.value;
+  if (id === 'cLogo') {
+    const f = e.target.files[0]; if (!f) return;
+    Comune.preparaLogo(f).then(d => { t.logo = d; salva(); renderTesta(); renderImpostazioni(); }).catch(err => { e.target.value = ''; avvisa('Logo non caricato', err.message); });
+    return;
+  }
   if (campiCfg[id]) {
     const [k, min] = campiCfg[id];
     let v = parseFloat(String(e.target.value).replace(',', '.'));
@@ -880,6 +906,7 @@ $('v-impostazioni').addEventListener('change', e => {
   if (e.target.classList.contains('sp')) c.spareggi = [0, 1, 2, 3].map(i => $('cSp' + i).value).filter(Boolean).filter((v, i, a) => a.indexOf(v) === i);
   salva(); renderTesta(); renderImpostazioni();
 });
+$('btnTogliLogo').addEventListener('click', () => { delete T().logo; salva(); renderTesta(); renderImpostazioni(); });
 $('btnElimina').addEventListener('click', async () => {
   const t = T();
   const ok = await chiedi(`Eliminare “${t.nome}”?`, '<p>Il torneo, i suoi atleti e tutti i risultati verranno cancellati definitivamente. Esportalo prima se vuoi tenerne una copia.</p>', [{ t: 'Annulla' }, { t: 'Elimina', cls: 'pri' }]);
@@ -990,7 +1017,7 @@ function renderOnline() {
   });
   if (!t.online) return;
   $('btnCopiaLink').addEventListener('click', async e => { try { await navigator.clipboard.writeText(url); e.target.textContent = 'Copiato'; } catch (err) { avvisa('Copia non riuscita', url); } });
-  $('btnStampaQR').addEventListener('click', () => stampa(`<div class="poster"><h1>${esc(t.nome)}</h1><p>Inquadra per turni e classifica in diretta e per creare il tuo profilo con il codice personale</p>${Comune.qrSvg(url, 420)}<p class="u">${esc(url)}</p></div>`));
+  $('btnStampaQR').addEventListener('click', () => stampa(`<div class="poster">${Comune.logoValido(t.logo) ? `<img src="${t.logo}" alt="" style="max-height:140px;max-width:320px;margin-bottom:12px">` : ''}<h1>${esc(t.nome)}</h1><p>Inquadra per turni e classifica in diretta e per creare il tuo profilo con il codice personale</p>${Comune.qrSvg(url, 420)}<p class="u">${esc(url)}</p></div>`));
   $('btnCodici')?.addEventListener('click', () => { t.codici = t.codici || {}; for (const a of t.atleti) if (!t.codici[a.id]) t.codici[a.id] = Comune.nuovoCodice(); salva(); renderOnline(); });
   $('btnStampaCodici').addEventListener('click', () => {
     const seed = Engine.seedIndex(t);
