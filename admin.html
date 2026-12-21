@@ -88,6 +88,22 @@ section[hidden]{display:none}
 .warn{background:light-dark(#fff1e8,#3a1d0c);border-left:4px solid var(--acc);padding:10px 14px;border-radius:6px;margin:12px 0}
 .prop{background:light-dark(#fff1e8,#3a1d0c);border-left:4px solid var(--acc);padding:8px 12px;border-radius:6px;margin-top:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
 .prop b{font-variant-numeric:tabular-nums}.prop small{display:block;color:var(--mut)}
+.lista{width:100%;border-collapse:collapse;font-size:15px}
+.lista th{font-size:12px;color:var(--mut);font-weight:600;text-align:left;padding:4px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+.lista td{padding:6px;vertical-align:middle;border-bottom:1px solid var(--line)}
+.lista tbody.ok td{background:light-dark(#f3faf6,#0f2a1c)}
+.lista tr.sotto td{border-bottom:1px solid var(--line);padding-top:0}
+.lista tr.princ:has(+ tr.sotto) td{border-bottom:0}
+.lista .tv{font-weight:700;text-align:center;width:36px}
+.lista .gi{min-width:130px}.lista .gi b{display:block;line-height:1.2}.lista .gi small{color:var(--mut);font-size:12px}
+.lista .gi.w b::after{content:" ✓";color:var(--ok)}
+.lista .vs{color:var(--mut);text-align:center;padding:0 2px}
+.lista .ps{white-space:nowrap}.lista .ps input{width:38px;min-height:36px;padding:2px;text-align:center;-moz-appearance:textfield;appearance:textfield}
+.lista .ps input::-webkit-outer-spin-button,.lista .ps input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.lista .ps span{color:var(--mut);margin:0 1px}
+.lista select{min-height:36px;padding:2px 4px}.lista .sel select{width:50px}.lista .tpl select{width:118px}
+.lista td:last-child button{min-height:36px;padding:0 10px}
+.lista .err:empty{display:none}.lista .prop{margin:0}
 .badge{display:inline-block;min-width:20px;padding:0 6px;border-radius:10px;background:var(--acc);color:#1b0b00;font-size:12px;line-height:20px;margin-left:6px;text-align:center}
 .scroll{overflow-x:auto}
 table{border-collapse:collapse;width:100%}
@@ -280,12 +296,14 @@ const LS = 'torneo-svizzero-pingpong-v1';
 let S = { tornei: {}, corrente: null };
 let vista = 'turni', turnoVisto = null;
 const bozze = {};
+let vistaTurni = (() => { try { return localStorage.getItem('torneo-vista-turni') || 'griglia'; } catch (e) { return 'griglia'; } })();
 /* Ridisegna i turni dopo che il cursore si è spostato sul campo successivo, e ce lo rimette. */
-function rinfresca() {
+function rinfresca(vaiA) {
   setTimeout(() => {
-    const id = document.activeElement?.id;
+    const id = vaiA || document.activeElement?.id;
     renderTurni();
-    if (id) document.getElementById(id)?.focus();
+    const el = id && document.getElementById(id);
+    if (el) { el.focus(); if (vaiA) el.scrollIntoView({ block: 'nearest' }); }
   }, 0);
 }
 
@@ -530,14 +548,35 @@ function renderTurni() {
       <p class="err" id="err-${esc(m.id)}"></p>
     </article>`;
   }).join('');
+  const tipi = m => [['normale', 'Giocata'], ['wo_b', `Forfait di ${nomeDi(t, m.b)}`], ['wo_a', `Forfait di ${nomeDi(t, m.a)}`], ['wo_2', 'Assenti entrambi']];
+  const righe = vistaTurni === 'lista' ? r.abbinamenti.map(m => {
+    const e = Engine.esito(m, t.cfg);
+    const tipo = m.ris?.tipo || 'normale', wo = tipo !== 'normale';
+    const setOpz = side => ['', ...Array.from({ length: need + 1 }, (_, i) => i)].map(v => opz(v, m.ris && !wo && v !== '' && m.ris[side] === v)).join('');
+    const gi = (id, lato) => `<td class="gi ${e && e.vincitore === lato ? 'w' : ''}"><b>${esc(nomeDi(t, id))}</b><small>#${(seed[id] ?? 0) + 1} · ${fmt(st[id]?.punti ?? 0)} pt</small></td>`;
+    const pz = bozze[m.id] || m.ris?.parziali || [];
+    const prop = boxProposta(t, m);
+    return `<tbody data-m="${esc(m.id)}" class="${m.ris ? 'ok' : ''}"><tr class="princ">
+      <td class="tv" title="${m.batteria > 1 ? `batteria ${m.batteria}` : ''}">${m.tavolo}${m.batteria > 1 ? `<small style="display:block;font-weight:400;color:var(--mut);font-size:11px">b${m.batteria}</small>` : ''}</td>
+      ${gi(m.a, 'a')}<td class="vs">–</td>${gi(m.b, 'b')}
+      ${Array.from({ length: t.cfg.bestOf }, (_, i) => { const v = pz[i] || ['', '']; return `<td class="ps"><input id="pa-${esc(m.id)}-${i}" data-pz="0" data-i="${i}" type="number" inputmode="numeric" min="0" value="${esc(v[0])}" ${wo ? 'disabled' : ''} aria-label="Set ${i + 1}, punti di ${esc(nomeDi(t, m.a))}"><span>–</span><input id="pb-${esc(m.id)}-${i}" data-pz="1" data-i="${i}" type="number" inputmode="numeric" min="0" value="${esc(v[1])}" ${wo ? 'disabled' : ''} aria-label="Set ${i + 1}, punti di ${esc(nomeDi(t, m.b))}"></td>`; }).join('')}
+      <td class="sel ps"><select id="sa-${esc(m.id)}" data-side="sa" aria-label="Set vinti da ${esc(nomeDi(t, m.a))}" ${wo ? 'disabled' : ''}>${setOpz('sa')}</select><span>–</span><select id="sb-${esc(m.id)}" data-side="sb" aria-label="Set vinti da ${esc(nomeDi(t, m.b))}" ${wo ? 'disabled' : ''}>${setOpz('sb')}</select></td>
+      <td class="tpl"><select id="tp-${esc(m.id)}" data-side="tipo" aria-label="Tipo di risultato">${tipi(m).map(([v, l]) => `<option value="${v}" ${tipo === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></td>
+      <td>${m.ris ? `<button data-act="cancella" title="Cancella risultato" aria-label="Cancella risultato">✕</button>` : ''}</td>
+    </tr><tr class="sotto"><td></td><td colspan="${t.cfg.bestOf + 6}">${prop}<p class="err" id="err-${esc(m.id)}"></p></td></tr></tbody>`;
+  }).join('') : '';
+  const corpo = vistaTurni === 'lista'
+    ? `<div class="scroll"><table class="lista"><thead><tr><th>Tav.</th><th>Giocatore</th><th></th><th>Avversario</th>${Array.from({ length: t.cfg.bestOf }, (_, i) => `<th>${i + 1}° set</th>`).join('')}<th>Set</th><th>Esito</th><th></th></tr></thead>${righe}</table></div>`
+    : `<div class="grid">${carte}${'__BYE__'}</div>`;
   const bye = r.bye ? `<div class="byec"><b>Bye</b><span>${esc(nomeDi(t, r.bye))} riposa e prende ${fmt(t.cfg.pBye)} pt</span></div>` : '';
   const ass = (r.assenti || []).length ? `<div class="byec"><b>Assenti</b><span>${r.assenti.map(id => esc(nomeDi(t, id))).join(', ')}</span></div>` : '';
   const batterie = Math.max(...r.abbinamenti.map(m => m.batteria), 1);
-  el.innerHTML = `<div class="chips" role="group" aria-label="Turni">${chips}</div>
+  const vistaSel = `<div class="vist" role="group" aria-label="Vista dei turni"><button data-vt="griglia" aria-pressed="${vistaTurni !== 'lista'}">Griglia</button><button data-vt="lista" aria-pressed="${vistaTurni === 'lista'}">Lista</button></div>`;
+  el.innerHTML = `<div class="row sp" style="align-items:center"><div class="chips" role="group" aria-label="Turni">${chips}</div>${vistaSel}</div>
     <h2 class="head2">Turno ${turnoVisto} di ${t.cfg.turni}</h2>
     <p class="sub">${fatti} di ${r.abbinamenti.length} risultati inseriti${nProposte(t) ? ` · <b>${nProposte(t)} ${nProposte(t) === 1 ? 'risultato proposto' : 'risultati proposti'} dai giocatori da approvare</b>` : ''}${batterie > 1 ? ` · ${batterie} batterie su ${t.cfg.tavoli} tavoli` : ''}${turnoVisto < n ? ' · modificare un risultato qui aggiorna la classifica ma non gli accoppiamenti già fatti' : ''}</p>
     ${r.avvisi?.length ? `<div class="warn">${r.avvisi.map(esc).join('<br>')}</div>` : ''}
-    <div class="grid">${carte}${bye}${ass}</div>
+    ${corpo.replace('__BYE__', bye + ass)}${vistaTurni === 'lista' ? `<div class="grid" style="margin-top:12px">${bye}${ass}</div>` : ''}
     <div class="row" style="margin-top:12px"><button data-act="tavoli">Riassegna i tavoli di questo turno</button></div>
     <div class="bar row">${azioni}</div>`;
 }
@@ -694,7 +733,14 @@ function salvaParziali(card) {
   err.style.color = '';
   m.ris = { tipo: 'normale', sa: r.sa, sb: r.sb, parziali: r.set };
   delete bozze[id];
-  salva(); rinfresca(); renderTesta();
+  // in vista Lista, a partita chiusa il cursore passa al primo set della prossima partita senza risultato
+  let prossimo = null;
+  if (vistaTurni === 'lista') {
+    const ab = t.turni[turnoVisto - 1].abbinamenti, k = ab.findIndex(x => x.id === id);
+    const nx = [...ab.slice(k + 1), ...ab.slice(0, k)].find(x => !x.ris);
+    if (nx) prossimo = `pa-${nx.id}-0`;
+  }
+  salva(); rinfresca(prossimo); renderTesta();
 }
 
 function aggiungiAtleta(nome, societa, ranking, extra = {}) {
@@ -772,6 +818,8 @@ document.querySelector('nav').addEventListener('click', e => {
 });
 
 $('v-turni').addEventListener('click', async e => {
+  const vt = e.target.closest('[data-vt]');
+  if (vt) { vistaTurni = vt.dataset.vt; try { localStorage.setItem('torneo-vista-turni', vistaTurni); } catch (err) {} renderTurni(); return; }
   const b = e.target.closest('[data-act]'); if (!b) return;
   const t = T(), act = b.dataset.act;
   if (act === 'vedi') { turnoVisto = +b.dataset.n; renderTurni(); }
