@@ -2,7 +2,9 @@
 """Rigenera js/fitet.js da dati/fitet/righe.txt e dati/fitet/socs.json.
 
 Formato di righe.txt (una riga per atleta):
-  <M|F><posizione>|<id FITeT>|<COGNOME NOME>|<gg/mm/aaaa>|<settore>|<categoria>|<punti>|<indice società in socs.json>
+  <M|F><posizione>|<id FITeT>|<COGNOME NOME>|<gg/mm/aaaa>|<settore>|<categoria>|<punti>|<indice società in socs.json>[|<tipo>]
+  tipo: vuoto = classifica generale (posizione nazionale), Q fuori quadro, P provvisori, S stranieri
+  (per questi la posizione è quella nell'elenco regionale).
 """
 import json, pathlib, sys
 base = pathlib.Path(__file__).resolve().parent.parent

@@ -4,8 +4,10 @@
 Uso:  python3 tools/scarica-fitet.py            # ultima classifica pubblicata
       python3 tools/scarica-fitet.py --tutte    # riscarica anche la scheda di chi non è cambiato
 
-Fonte: classifica del comitato regionale (le stesse pagine che si vedono sul portale,
-https://portale.fitet.org/risultati/regioni/default_reg.asp?REG=20 > Classifiche).
+Fonte: classifiche del comitato regionale (le stesse pagine che si vedono sul portale,
+https://portale.fitet.org/risultati/regioni/default_reg.asp?REG=20 > Classifiche):
+la generale e anche Fuori Quadro, Provvisori e Stranieri, che hanno punti ma non
+compaiono nella generale.
 L'elenco regionale non riporta la società e arrotonda i punti, quindi la scheda del
 singolo atleta (società e punti con i decimali) viene scaricata solo per chi è nuovo
 o ha punti diversi dall'ultima volta. Gli altri restano come sono.
@@ -14,7 +16,7 @@ import argparse, html, json, os, pathlib, re, subprocess, sys, time, urllib.pars
 
 PORTALE = os.environ.get('FITET_PORTALE', 'https://portale.fitet.org').rstrip('/')
 COMIT = 20          # Sicilia
-PAUSA = 0.3         # secondi tra una scheda e l'altra, per non pesare sul portale
+PAUSA = 0.15        # secondi tra una scheda e l'altra, per non pesare sul portale
 base = pathlib.Path(__file__).resolve().parent.parent
 f_righe, f_socs = base / 'dati/fitet/righe.txt', base / 'dati/fitet/socs.json'
 
@@ -49,19 +51,24 @@ def ultima_classifica():
     return int(m.group(1)), m.group(2)
 
 
-def elenco(id_class, sesso):
-    """Righe dell'elenco regionale: id, nome, nato, settore, punti arrotondati, posizione nazionale, categoria."""
-    atleti, pagine, p = [], 1, 1
+# tipo nel file: '' generale, Q fuori quadro, P provvisori, S stranieri (parametri come sul portale)
+ELENCHI = [('', 'generale', dict(TIPO=1, S=0, FQ=0)), ('Q', 'fuori quadro', dict(TIPO=0, S=0, FQ=1)),
+           ('P', 'provvisori', dict(TIPO=9, S=0, FQ=1)), ('S', 'stranieri', dict(TIPO=0, S=1, FQ=0))]
+
+
+def elenco(id_class, sesso, param):
+    """Righe di un elenco regionale: id, nome, nato, settore, punti arrotondati, posizione, categoria."""
+    atleti, pagine, p, tot = [], 1, 1, None
     while p <= pagine:
         h = scarica('/risultati/new_rank/ranking_unica_comit.php', COMIT=COMIT, SESSO=sesso, ID_CLASS=id_class,
-                    ZU=1, TIPO=1, SETT=0, page=p, S=0, FQ=0, G=0, V=0)
+                    ZU=1, SETT=0, page=p, G=0, V=0, **param)
         m = re.search(r'totalPages:\s*(\d+)', h)
         if m:
             pagine = int(m.group(1))
         if p == 1:
             tot = re.search(r'\(Atleti:\s*(\d+)\)', h)
             tot = int(tot.group(1)) if tot else None
-            d = re.search(r'al (\d\d/\d\d/\d{4})', h)
+            d = re.search(r' al (\d\d/\d\d/\d{4})', h)
             elenco.data = d.group(1) if d else None
         for riga in re.split(r'<tr', h, flags=re.I)[1:]:
             ida = re.search(r'getScheda\((\d+)', riga)
@@ -70,11 +77,12 @@ def elenco(id_class, sesso):
             c = [testo(x) for x in re.findall(r'<td[^>]*>(.*?)</td>', riga, re.S | re.I)]
             if len(c) < 8:
                 continue
+            naz = re.sub(r'\D', '', c[5]) or re.sub(r'\D', '', c[0]) or '0'
             atleti.append({'id': ida.group(1), 'nome': c[1], 'nato': c[2], 'sett': c[3],
-                           'punti': int(re.sub(r'\D', '', c[4]) or 0), 'naz': int(re.sub(r'\D', '', c[5]) or 0), 'cat': c[7]})
+                           'punti': int(re.sub(r'\D', '', c[4]) or 0), 'naz': int(naz), 'cat': c[7]})
         p += 1
     if tot is not None and tot != len(atleti):
-        sys.exit(f'Classifica {sesso}: il portale dice {tot} atleti ma ne ho letti {len(atleti)}. Non salvo nulla.')
+        sys.exit(f'Elenco {sesso} {param}: il portale dice {tot} atleti ma ne ho letti {len(atleti)}. Non salvo nulla.')
     return atleti
 
 
@@ -101,13 +109,13 @@ def main():
     if f_righe.exists():
         for r in f_righe.read_text(encoding='utf-8').split('\n'):
             if r.strip():
-                sp, ida, nome, nato, sett, cat, punti, soc = r.split('|')
-                prima[ida] = (float(punti), int(soc))
+                c = r.split('|')
+                prima[c[1]] = (float(c[6]), int(c[7]))
 
     righe, nuovi, cambiati, schede = [], 0, 0, 0
-    for sesso in 'MF':
-        lista = elenco(id_class, sesso)
-        print(f'  {sesso}: {len(lista)} atleti')
+    for tipo, nome_el, param, sesso in [(*e, x) for e in ELENCHI for x in 'MF']:
+        lista = elenco(id_class, sesso, param)
+        print(f'  {nome_el} {sesso}: {len(lista)} atleti', flush=True)
         data = data or elenco.data
         for x in lista:
             vecchio = prima.get(x['id'])
@@ -116,6 +124,8 @@ def main():
             else:
                 soc, punti = scheda(id_class, x['id'])
                 schede += 1
+                if schede % 50 == 0:
+                    print(f'    {schede} schede scaricate...', flush=True)
                 time.sleep(PAUSA)
                 if punti is None:
                     punti = float(x['punti'])
@@ -127,8 +137,11 @@ def main():
                 si = soc_idx.get(k, vecchio[1] if vecchio else 0)
                 nuovi += not vecchio
                 cambiati += bool(vecchio)
-            righe.append(f"{sesso}{x['naz']}|{x['id']}|{x['nome']}|{x['nato']}|{x['sett']}|{x['cat']}|{punti:.2f}|{si}")
+            righe.append(f"{sesso}{x['naz']}|{x['id']}|{x['nome']}|{x['nato']}|{x['sett']}|{x['cat']}|{punti:.2f}|{si}" + (f'|{tipo}' if tipo else ''))
 
+    ids = [r.split('|')[1] for r in righe]
+    if len(ids) != len(set(ids)):
+        sys.exit('Lo stesso atleta compare in due elenchi: controlla il portale. Non salvo nulla.')
     usciti = len(set(prima) - {r.split('|')[1] for r in righe})
     f_righe.write_text('\n'.join(righe) + '\n', encoding='utf-8')
     f_socs.write_text(json.dumps(socs, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')

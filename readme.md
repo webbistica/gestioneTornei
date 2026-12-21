@@ -26,7 +26,7 @@ Sulla pagina pubblica compaiono nome, società, punti FITeT e risultati; non ven
 
 ## Classifica FITeT
 
-`js/fitet.js` contiene la classifica FITeT del 29/11/2026 per gli atleti tesserati in Sicilia (punti e società). Sono 746 atleti (691 uomini e 55 donne), gli stessi della classifica del comitato regionale sul portale. Va aggiornato quando esce la nuova classifica mensile (vedi sotto).
+`js/fitet.js` contiene la classifica FITeT del 29/11/2026 per gli atleti tesserati in Sicilia (punti e società). Comprende tutti gli elenchi del comitato regionale sul portale: classifica generale, Fuori Quadro, Provvisori (per esempio chi è tesserato da poco) e Stranieri. Va aggiornato quando esce la nuova classifica mensile (vedi sotto).
 
 ## Test
 
@@ -49,4 +49,4 @@ node test/sim.js    # 400 tornei simulati: nessuna ripetizione, bye unico, coper
 
 Per i test dell'interfaccia: servi la cartella con un server locale (es. `npx http-server -p 8765 .`), metti `qrcode.js` di `qrcode-generator@1.4.4` in `test/` e lancia `node test/ui-online.js`.
 
-Aggiornare la classifica FITeT: `python3 tools/scarica-fitet.py` (solo Python, nessun pacchetto da installare). Legge la classifica regionale più recente dal portale FITeT, scarica la scheda (società e punti esatti) solo degli atleti nuovi o con punti cambiati, aggiorna `dati/fitet/` e rigenera `js/fitet.js`. Poi commit e push. Se il Mac dà un errore di certificato SSL, esegui una volta *Install Certificates.command* nella cartella di Python in Applicazioni.
+Aggiornare la classifica FITeT: `python3 tools/scarica-fitet.py` (solo Python, nessun pacchetto da installare). Legge la classifica regionale più recente dal portale FITeT (generale, Fuori Quadro, Provvisori e Stranieri), scarica la scheda (società e punti esatti) solo degli atleti nuovi o con punti cambiati, aggiorna `dati/fitet/` e rigenera `js/fitet.js`. Poi commit e push. Se il Mac dà un errore di certificato SSL, esegui una volta *Install Certificates.command* nella cartella di Python in Applicazioni.

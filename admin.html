@@ -755,9 +755,10 @@ function aggiungiAtleta(nome, societa, ranking, extra = {}) {
 const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/['’`]/g, '').replace(/[^A-Z0-9]+/g, ' ').trim();
 const titolo = s => String(s).toLowerCase().replace(/(^|[\s'-])([a-zà-ü])/g, (m, a, b) => a + b.toUpperCase());
 const FIT = FITET.righe.split('\n').map(r => {
-  const [sp, id, nome, nato, sett, cat, punti, soc] = r.split('|');
-  return { sesso: sp[0], pos: +sp.slice(1), fid: +id, nome, nato, sett, cat, punti: +punti, soc: FITET.socs[+soc] || '', k: norm(nome) };
+  const [sp, id, nome, nato, sett, cat, punti, soc, tipo = ''] = r.split('|');
+  return { sesso: sp[0], pos: +sp.slice(1), fid: +id, nome, nato, sett, cat, punti: +punti, soc: FITET.socs[+soc] || '', tipo, k: norm(nome) };
 });
+const TIPI_FITET = { Q: 'fuori quadro', P: 'provvisorio', S: 'straniero' };
 const FIT_ID = new Map(FIT.map(f => [f.fid, f]));
 function cercaFitet(q) {
   const tok = norm(q).split(' ').filter(Boolean);
@@ -782,7 +783,7 @@ function renderRicerca() {
   if (!fLista.length) { ul.innerHTML = `<li class="vuoto">Nessun atleta trovato. Se non ha ranking FITeT o non è nell'elenco, inseriscilo a mano qui sotto.</li>`; return; }
   ul.innerHTML = fLista.map((f, i) => `<li role="option" data-i="${i}" class="${gia.has(f.fid) ? 'gia' : ''}" aria-selected="${i === fSel}">
       <b>${esc(titolo(f.nome))}</b>
-      <span class="pt">${fmtPunti(f.punti)}<small>${f.cat}ª cat · pos. ${f.pos} ${f.sesso === 'F' ? 'F' : 'M'}</small></span>
+      <span class="pt">${fmtPunti(f.punti)}<small>${f.cat}ª cat · ${TIPI_FITET[f.tipo] || `pos. ${f.pos} ${f.sesso === 'F' ? 'F' : 'M'}`}</small></span>
       <small>${esc(f.nato)} · ${esc(f.soc || 'società non indicata')}${gia.has(f.fid) ? ' · già iscritto' : ''}</small></li>`).join('');
 }
 function scegliFitet(i) {
