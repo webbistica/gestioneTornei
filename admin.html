@@ -344,6 +344,8 @@ function caricaLocale() {
 }
 function salvaLocale() { try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) {} }
 
+const daRecupero = /type=recovery/.test(location.hash);   // aperto dal link "Password dimenticata?"
+let inRecupero = false;
 const sb = Comune.client();
 let sessione = null, timerPub = null, pubblicando = false;
 function stato(msg) { $('sync').textContent = msg; }
@@ -530,12 +532,31 @@ async function pubblica(t) {
   const cod = Object.entries(t.codici || {}).filter(([a]) => t.atleti.some(x => x.id === a)).map(([atleta_id, codice]) => ({ torneo_id: t.id, atleta_id, codice }));
   if (cod.length) { const r = await sb.from('codici').upsert(cod); if (r.error) throw r.error; }
 }
+/* Arrivati dal link "Password dimenticata?": si sceglie la nuova password. */
+async function nuovaPassword() {
+  if (inRecupero) return;
+  inRecupero = true;
+  for (;;) {
+    const ok = await chiedi('Scegli la nuova password', '<label>Nuova password (almeno 8 caratteri)<input id="dlgPass" type="password" autocomplete="new-password" minlength="8"></label><p class="err" id="dlgPassErr"></p>', [{ t: 'Più tardi' }, { t: 'Salva', cls: 'pri' }]);
+    if (ok !== 1) break;
+    const pw = $('dlgPass').value;
+    if (pw.length < 8) { await avvisa('Password troppo corta', 'Servono almeno 8 caratteri.'); continue; }
+    const { error } = await sb.auth.updateUser({ password: pw });
+    if (error) { await avvisa('Password non cambiata', error.message); continue; }
+    await avvisa('Password cambiata', 'Da ora accedi con la nuova password su tutti i dispositivi.');
+    break;
+  }
+  inRecupero = false;
+}
 async function avviaOnline() {
   if (!sb) return;
   const { data } = await sb.auth.getSession();
   sessione = data.session;
-  sb.auth.onAuthStateChange((_e, s) => { const prima = !!sessione; sessione = s; if (!!s !== prima) { if (s) sincronizza(); else { cloudOk = null; stato('Salvato su questo dispositivo'); } if (vista === 'online') renderOnline(); } });
+  sb.auth.onAuthStateChange((ev, s) => {
+    if (ev === 'PASSWORD_RECOVERY' && !inRecupero) setTimeout(nuovaPassword, 0);
+    const prima = !!sessione; sessione = s; if (!!s !== prima) { if (s) sincronizza(); else { cloudOk = null; stato('Salvato su questo dispositivo'); } if (vista === 'online') renderOnline(); } });
   if (sessione) sincronizza();
+  if (sessione && daRecupero) nuovaPassword();
   sb.channel('archivio').on('postgres_changes', { event: '*', schema: 'public', table: 'archivio' }, () => { if (sessione && cloudOk) pianificaRicarica(); }).subscribe();
   const risveglio = () => { if (sessione && !document.hidden) { if (cloudOk) pianificaRicarica(); pianificaCloud(100); } };
   addEventListener('focus', risveglio); addEventListener('online', risveglio); document.addEventListener('visibilitychange', risveglio);
@@ -1178,11 +1199,18 @@ function renderOnline() {
         <label>Password<input id="lPass" type="password" autocomplete="current-password" required minlength="8"></label>
         <button class="pri" type="submit">Accedi</button>
         <button type="button" id="btnRegistra">Crea account organizzatore</button>
+        <button type="button" class="ghost" id="btnRecupera">Password dimenticata?</button>
       </form><p class="err" id="lErr"></p></div>`;
     $('fLogin').addEventListener('submit', async e => {
       e.preventDefault();
       const { error } = await sb.auth.signInWithPassword({ email: $('lEmail').value.trim(), password: $('lPass').value });
       if (error) $('lErr').textContent = error.message === 'Invalid login credentials' ? 'Email o password non corrette.' : error.message;
+    });
+    $('btnRecupera').addEventListener('click', async () => {
+      const email = $('lEmail').value.trim();
+      if (!email || !$('lEmail').checkValidity()) { $('lErr').textContent = 'Scrivi prima la tua email qui sopra.'; $('lEmail').focus(); return; }
+      const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.href.split('#')[0] });
+      $('lErr').textContent = error ? error.message : 'Se l\'email è registrata ti arriva un messaggio con un link: aprilo su questo dispositivo e scegli la nuova password.';
     });
     $('btnRegistra').addEventListener('click', async () => {
       if (!$('fLogin').reportValidity()) return;

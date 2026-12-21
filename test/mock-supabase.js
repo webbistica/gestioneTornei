@@ -103,6 +103,8 @@
         listeners.forEach(f => f('SIGNED_IN', d.sess)); return { data: { session: d.sess }, error: null };
       },
       signUp: async () => ({ data: { session: null }, error: null }),
+      resetPasswordForEmail: async (email, o) => { window.__reset = { email, ...o }; return { data: {}, error: null }; },
+      updateUser: async u => { window.__nuovaPw = u.password; return { data: {}, error: null }; },
       signOut: async () => { const d = load(); d.sess = null; save(d); listeners.forEach(f => f('SIGNED_OUT', null)); },
     },
     channel: () => ({ on() { return this; }, subscribe() { return this; } }),
