@@ -26,7 +26,7 @@ Sulla pagina pubblica compaiono nome, società, punti FITeT e risultati; non ven
 
 ## Classifica FITeT
 
-`js/fitet.js` contiene la classifica FITeT del 29/11/2026 per gli atleti tesserati in Sicilia (punti e società). Va aggiornato quando esce la nuova classifica mensile.
+`js/fitet.js` contiene la classifica FITeT del 29/11/2026 per gli atleti tesserati in Sicilia (punti e società). Sono 746 atleti (691 uomini e 55 donne), gli stessi della classifica del comitato regionale sul portale. Va aggiornato quando esce la nuova classifica mensile (vedi sotto).
 
 ## Test
 
@@ -42,10 +42,11 @@ node test/sim.js    # 400 tornei simulati: nessuna ripetizione, bye unico, coper
 | `js/engine.js` | Motore: accoppiamenti (matching di peso massimo, algoritmo di Edmonds), punteggi, spareggi, classifica. Senza dipendenze, gira anche in Node. |
 | `js/comune.js` | Funzioni condivise: avatar, istantanea pubblica, client Supabase, codici, QR. |
 | `js/fitet.js` | Classifica FITeT incorporata, generata da `tools/build-fitet.py` a partire da `dati/fitet/`. |
+| `tools/scarica-fitet.py` | Scarica la classifica regionale dal portale FITeT e aggiorna `dati/fitet/` e `js/fitet.js`. |
 | `supabase/schema.sql` | Tabelle, regole di accesso (RLS) e funzioni `verifica_codice` / `salva_profilo` / `proponi_risultato`. Si può rieseguire senza perdere dati: rieseguilo dopo ogni aggiornamento che lo modifica. |
 | `test/` | Test del motore (`test.js`, `sim.js`, `r2.js`) e test dell'interfaccia con Playwright e un finto Supabase (`ui-online.js`, `ui-print.js`, `mock-supabase.js`). |
 | `versione-claude/torneo.html` | La versione a pagina singola usata dentro Claude, senza parte online. |
 
 Per i test dell'interfaccia: servi la cartella con un server locale (es. `npx http-server -p 8765 .`), metti `qrcode.js` di `qrcode-generator@1.4.4` in `test/` e lancia `node test/ui-online.js`.
 
-Aggiornare la classifica FITeT: sostituisci `dati/fitet/righe.txt` e `socs.json` con i nuovi dati, poi `python3 tools/build-fitet.py 31/12/2026`.
+Aggiornare la classifica FITeT: `python3 tools/scarica-fitet.py` (solo Python, nessun pacchetto da installare). Legge la classifica regionale più recente dal portale FITeT, scarica la scheda (società e punti esatti) solo degli atleti nuovi o con punti cambiati, aggiorna `dati/fitet/` e rigenera `js/fitet.js`. Poi commit e push. Se il Mac dà un errore di certificato SSL, esegui una volta *Install Certificates.command* nella cartella di Python in Applicazioni.
