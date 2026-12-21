@@ -3,15 +3,43 @@ const Comune = (() => {
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fmt = x => { const r = Math.round(x * 100) / 100; return String(r).replace('.', ','); };
 
-  const EMOJI = ['🏓', '🔥', '⚡', '🚀', '🦁', '🐯', '🦊', '🐺', '🦅', '🐬', '🐙', '🦈', '🐉', '🦄', '🐼', '🐸', '🌟', '🎯', '💎', '👑', '🍀', '🌊', '🌋', '🎸', '🥷', '🤖', '👽', '😎', '💪', '🧠'];
-  const COLORI = ['#174f96', '#ff6b1a', '#1d7a46', '#b42318', '#6d3fc0', '#0e8a8a', '#c4890a', '#c2185b', '#37474f', '#5d4037'];
+  /* Avatar a emoji, divisi per gruppi (i primi 30 sono quelli originali: restano validi). */
+  const GRUPPI = [
+    ['Sport', ['🏓', '🎯', '🏆', '🥇', '🏅', '⚽', '🏀', '🎾', '🏐', '🥊', '🥋', '🏋️', '🚴', '🏄', '⛷️', '🤸', '🎳', '♟️']],
+    ['Energia', ['🔥', '⚡', '🚀', '🌟', '💎', '👑', '💪', '🧠', '💥', '🌪️', '☄️', '🌈', '🎆', '🧨', '⏱️', '🔱']],
+    ['Animali', ['🦁', '🐯', '🦊', '🐺', '🦅', '🐬', '🐙', '🦈', '🐼', '🐸', '🐻', '🐨', '🐵', '🦍', '🐘', '🦒', '🦓', '🐆', '🦬', '🐗', '🦉', '🦜', '🐧', '🐢', '🐊', '🦖', '🦕', '🐝', '🦋', '🐞', '🦀', '🐌', '🐱', '🐶', '🐰', '🦔', '🦦', '🦥']],
+    ['Fantasia', ['🐉', '🦄', '👽', '🤖', '👾', '👻', '🧙', '🧛', '🧜', '🧞', '🥷', '🦸', '🦹', '🧚', '💀', '🎃', '🛸', '🪄']],
+    ['Facce', ['😎', '🤠', '🥳', '🤓', '😈', '🤡', '🥶', '🥵', '🤯', '😤', '🤩', '😜', '🧐', '😏', '🫡', '🤪']],
+    ['Cibo', ['🍕', '🍔', '🌮', '🍣', '🍩', '🍪', '🧁', '🍦', '🍉', '🍓', '🍋', '🥑', '🌶️', '🥨', '🍿', '☕', '🍝', '🧀']],
+    ['Natura', ['🍀', '🌊', '🌋', '🌵', '🌻', '🌹', '🍄', '🌙', '☀️', '❄️', '🌲', '🪐']],
+    ['Oggetti', ['🎸', '🎧', '🎮', '🎲', '🧩', '🎨', '📷', '🔮', '🗿', '⚓', '🧲', '🛹', '🏎️', '🏍️', '⛵', '🎩', '🕶️', '🎺']],
+  ];
+  const EMOJI = [...new Set(GRUPPI.flatMap(g => g[1]))];
+  /* Avatar illustrati (SVG in img/avatar, generati con DiceBear: vedi img/avatar/CREDITI.md). */
+  const GRUPPI_IMG = [
+    ['Robot', ["bottts-1", "bottts-2", "bottts-3", "bottts-4", "bottts-5", "bottts-6", "bottts-7", "bottts-8", "bottts-9", "bottts-10", "bottts-11", "bottts-12", "bottts-13", "bottts-14", "bottts-15", "bottts-16", "bottts-17", "bottts-18"]],
+    ['Faccine', ["fun-emoji-1", "fun-emoji-2", "fun-emoji-3", "fun-emoji-4", "fun-emoji-5", "fun-emoji-6", "fun-emoji-7", "fun-emoji-8", "fun-emoji-9", "fun-emoji-10", "fun-emoji-11", "fun-emoji-12", "fun-emoji-13", "fun-emoji-14", "fun-emoji-15", "fun-emoji-16", "fun-emoji-17", "fun-emoji-18"]],
+    ['Avventurieri', ["adventurer-1", "adventurer-2", "adventurer-3", "adventurer-4", "adventurer-5", "adventurer-6", "adventurer-7", "adventurer-8", "adventurer-9", "adventurer-10", "adventurer-11", "adventurer-12", "adventurer-13", "adventurer-14", "adventurer-15", "adventurer-16", "adventurer-17", "adventurer-18"]],
+    ['Sorrisi', ["big-smile-1", "big-smile-2", "big-smile-3", "big-smile-4", "big-smile-5", "big-smile-6", "big-smile-7", "big-smile-8", "big-smile-9", "big-smile-10", "big-smile-11", "big-smile-12", "big-smile-13", "big-smile-14", "big-smile-15", "big-smile-16", "big-smile-17", "big-smile-18"]],
+    ['Cartoon', ["toon-head-1", "toon-head-2", "toon-head-3", "toon-head-4", "toon-head-5", "toon-head-6", "toon-head-7", "toon-head-8", "toon-head-9", "toon-head-10", "toon-head-11", "toon-head-12"]],
+    ['Pixel', ["pixel-art-1", "pixel-art-2", "pixel-art-3", "pixel-art-4", "pixel-art-5", "pixel-art-6", "pixel-art-7", "pixel-art-8", "pixel-art-9", "pixel-art-10", "pixel-art-11", "pixel-art-12", "pixel-art-13", "pixel-art-14", "pixel-art-15", "pixel-art-16", "pixel-art-17", "pixel-art-18"]],
+    ['Ritratti', ["lorelei-1", "lorelei-2", "lorelei-3", "lorelei-4", "lorelei-5", "lorelei-6", "lorelei-7", "lorelei-8", "lorelei-9", "lorelei-10", "lorelei-11", "lorelei-12"]],
+    ['Schizzi', ["notionists-1", "notionists-2", "notionists-3", "notionists-4", "notionists-5", "notionists-6", "notionists-7", "notionists-8", "notionists-9", "notionists-10", "notionists-11", "notionists-12"]],
+    ['Persone', ["open-peeps-1", "open-peeps-2", "open-peeps-3", "open-peeps-4", "open-peeps-5", "open-peeps-6", "open-peeps-7", "open-peeps-8", "open-peeps-9", "open-peeps-10", "open-peeps-11", "open-peeps-12"]],
+    ['Scarabocchi', ["croodles-1", "croodles-2", "croodles-3", "croodles-4", "croodles-5", "croodles-6", "croodles-7", "croodles-8", "croodles-9", "croodles-10", "croodles-11", "croodles-12"]],
+  ];
+  const AVATAR_IMG = new Set(GRUPPI_IMG.flatMap(g => g[1]));
+  const CREDITI_IMG = ["Adventurer di Lisa Wischofsky (CC BY 4.0)", "Bottts di Pablo Stanley (Free for personal and commercial use)", "Croodles - Doodle your face di vijay verma (CC BY 4.0)", "Custom Avatar di Ashley Seo (CC BY 4.0)", "Fun Emoji Set di Davis Uche (CC BY 4.0)", "Lorelei di Lisa Wischofsky (CC0 1.0)", "Notionists di Zoish (CC0 1.0)", "Open Peeps di Pablo Stanley (CC0 1.0)", "Pixel Art di DiceBear (CC0 1.0)", "ToonHead di Johan Melin (CC BY 4.0)"];
+  const COLORI = ['#174f96', '#ff6b1a', '#1d7a46', '#b42318', '#6d3fc0', '#0e8a8a', '#c4890a', '#c2185b', '#37474f', '#5d4037', '#1565c0', '#2e7d32', '#ad1457', '#e65100', '#4527a0', '#00838f', '#9e9d24', '#000000'];
 
   /* avatar = "emoji|colore"; senza avatar mostra le iniziali */
   function avatar(av, nome, size = 44) {
     let [e, c] = String(av || '').split('|');
+    const img = AVATAR_IMG.has(e) ? e : '';
     if (!EMOJI.includes(e)) e = '';
     if (!COLORI.includes(c)) c = COLORI[Math.abs([...String(nome)].reduce((h, ch) => h * 31 + ch.charCodeAt(0) | 0, 7)) % COLORI.length];
     const ini = String(nome || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
+    if (img) return `<span class="av img" style="--c:${c};width:${size}px;height:${size}px" aria-hidden="true"><img src="img/avatar/${img}.svg" alt="" loading="lazy" width="${size}" height="${size}"></span>`;
     return `<span class="av" style="--c:${c};width:${size}px;height:${size}px;font-size:${Math.round(size * (e ? .55 : .4))}px" aria-hidden="true">${e || esc(ini)}</span>`;
   }
 
@@ -149,9 +177,10 @@ const Comune = (() => {
 .bsel{background:var(--pan);border-left:4px solid var(--acc);border-radius:6px;padding:10px 14px;margin:6px 0;font-size:15px}.bsel span{color:var(--mut);font-size:13px}
 .prog td small{display:block;color:var(--mut);font-size:12px}.prog tr{cursor:pointer}.prog tr.on td{background:light-dark(#fff1e8,#3a1d0c)}
 .prog .su{color:var(--ok);font-size:12px;font-weight:600}.prog .giu{color:var(--bad);font-size:12px;font-weight:600}
+.av.img{overflow:hidden;padding:0}.av.img img{width:100%;height:100%;display:block}
 .vist{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}.vist button{border:0;border-radius:0;min-height:40px}.vist button[aria-pressed=true]{background:var(--acc);color:#1b0b00}`;
 
   if (typeof document !== 'undefined') document.head.insertAdjacentHTML('beforeend', `<style>${CSS_ANDAMENTO}</style>`);
 
-  return { andamento, logoValido, preparaLogo, esc, fmt, EMOJI, COLORI, avatar, pubblico, client, nuovoCodice, urlPubblico, qrSvg };
+  return { andamento, logoValido, preparaLogo, esc, fmt, GRUPPI, GRUPPI_IMG, AVATAR_IMG, CREDITI_IMG, EMOJI, COLORI, avatar, pubblico, client, nuovoCodice, urlPubblico, qrSvg };
 })();

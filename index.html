@@ -85,6 +85,11 @@ tr.mio{background:light-dark(#fff1e8,#3a1d0c)}
 .pick button{min-width:44px;padding:0;font-size:22px;font-weight:400}
 .pick button[aria-pressed=true]{outline:3px solid var(--acc);outline-offset:1px}
 .pick .col{width:44px;border:0}
+.gru{display:flex;flex-wrap:wrap;gap:6px;padding:2px 2px 8px;margin-bottom:4px}
+.gru button{flex:none;min-height:36px;padding:0 12px;border-radius:18px;font-size:14px;font-weight:600}
+.pick.imgs button{width:56px;height:56px;min-width:56px;padding:2px;border-radius:50%;background:var(--c)}.pick.imgs img{width:100%;height:100%;display:block}
+.gru button.em{font-weight:500}
+.gru button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#1b0b00}
 .err{color:var(--bad);font-size:14px;min-height:1em;margin:0}
 .prop{margin-top:10px;padding:8px 12px;border-radius:8px;background:light-dark(#fff1e8,#3a1d0c);font-size:14px}
 .ins{margin-top:12px;display:grid;gap:10px}
@@ -125,7 +130,8 @@ tr.mio{background:light-dark(#fff1e8,#3a1d0c)}
 <script src="js/comune.js"></script>
 <script>
 {
-const { esc, fmt, avatar, EMOJI, COLORI } = Comune;
+const { esc, fmt, avatar, EMOJI, GRUPPI, GRUPPI_IMG, CREDITI_IMG, COLORI } = Comune;
+const TUTTI_GRUPPI = [...GRUPPI_IMG.map(([g, l]) => [g, l, true]), ...GRUPPI.map(([g, l]) => [g, l, false])];
 const $ = id => document.getElementById(id);
 const par = new URLSearchParams(location.search);
 const ID = par.get('t');
@@ -335,21 +341,26 @@ function renderProfilo() {
   if (!a) { esci(); return; }
   const p = profili[a.id] || {};
   bozza = bozza || { nickname: p.nickname || '', motto: p.motto || '', emoji: (p.avatar || '').split('|')[0] || '', colore: (p.avatar || '').split('|')[1] || '' };
+  const gruppo = bozza.gruppo || (TUTTI_GRUPPI.find(g => g[1].includes(bozza.emoji)) || TUTTI_GRUPPI[0])[0];
   const st = Engine.calcola(T);
   const cl = Engine.classifica(T).find(c => c.id === a.id);
   $('app').innerHTML = `<h2 class="head2">Ciao ${esc(bozza.nickname || a.nome.split(' ')[0])}</h2>
     <p class="sub">${T.turni.length ? `Sei ${cl.pos}° con ${fmt(st[a.id].punti)} punti.` : 'Il torneo non è ancora iniziato.'} Il tuo profilo è visibile a tutti i partecipanti. Dalla scheda Turno puoi anche inserire il risultato della tua partita: lo approva l'organizzatore.</p>
     <div class="panel"><form class="form" id="fProf">
-      <div class="chi">${avatar(bozza.emoji + '|' + bozza.colore, a.nome, 72)}<div><b>${esc(bozza.nickname || a.nome)}</b><small>${esc(a.nome)} · ${esc(a.societa || '')}</small></div></div>
+      <div class="chi">${avatar(bozza.emoji + '|' + bozza.colore, a.nome, 72)}<div><b>${esc(bozza.nickname || a.nome)}</b><small>${esc(a.nome)}${a.societa ? ' · ' + esc(a.societa) : ''}</small></div></div>
       <label>Nickname<input id="pNick" maxlength="24" value="${esc(bozza.nickname)}" placeholder="come vuoi essere chiamato"></label>
       <label>Motto<input id="pMotto" maxlength="80" value="${esc(bozza.motto)}" placeholder="una frase breve"></label>
-      <div><label>Avatar</label><div class="pick" id="pEmoji"><button type="button" data-e="" aria-pressed="${!bozza.emoji}" style="font-size:14px;width:auto;padding:0 10px">Iniziali</button>${EMOJI.map(e => `<button type="button" data-e="${e}" aria-pressed="${bozza.emoji === e}" aria-label="Avatar ${e}">${e}</button>`).join('')}</div></div>
+      <div><label>Avatar</label><div id="pEmoji"><div class="gru" role="group" aria-label="Gruppi di avatar"><button type="button" data-e="" aria-pressed="${!bozza.emoji}">Iniziali</button>${TUTTI_GRUPPI.map(([g, , im]) => `<button type="button" data-g="${g}" aria-pressed="${gruppo === g}" class="${im ? '' : 'em'}">${im ? g : (GRUPPI.find(x => x[0] === g)[1][0] + ' ' + g)}</button>`).join('')}</div>
+        ${(() => { const [, lista, im] = TUTTI_GRUPPI.find(x => x[0] === gruppo) || TUTTI_GRUPPI[0]; return `<div class="pick${im ? ' imgs' : ''}">${lista.map(e => `<button type="button" data-e="${e}" aria-pressed="${bozza.emoji === e}" aria-label="Avatar ${im ? e.replace(/-\d+$/, '') : e}" style="--c:${bozza.colore || '#174f96'}">${im ? `<img src="img/avatar/${e}.svg" alt="" loading="lazy" width="48" height="48">` : e}</button>`).join('')}</div>${im ? `<details class="note" style="margin:6px 0 0;font-size:12px"><summary style="cursor:pointer">Crediti degli avatar illustrati</summary>${esc(CREDITI_IMG.join(' · '))}. Generati con DiceBear.</details>` : ''}`; })()}</div></div>
       <div><label>Colore</label><div class="pick" id="pCol">${COLORI.map(c => `<button type="button" class="col" data-c="${c}" style="background:${c}" aria-pressed="${bozza.colore === c}" aria-label="Colore ${c}"></button>`).join('')}</div></div>
       <p class="err" id="errProf"></p>
       <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="pri" type="submit">Salva profilo</button><button type="button" id="btnEsci">Non sono io</button></div>
     </form></div>`;
   const leggi = () => { bozza.nickname = $('pNick').value; bozza.motto = $('pMotto').value; };
-  $('pEmoji').addEventListener('click', e => { const b = e.target.closest('[data-e]'); if (!b) return; leggi(); bozza.emoji = b.dataset.e; renderProfilo(); });
+  $('pEmoji').addEventListener('click', e => {
+    const g = e.target.closest('[data-g]'); if (g) { leggi(); bozza.gruppo = g.dataset.g; renderProfilo(); return; }
+    const b = e.target.closest('[data-e]'); if (!b) return; leggi(); bozza.emoji = b.dataset.e; renderProfilo();
+  });
   $('pCol').addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (!b) return; leggi(); bozza.colore = b.dataset.c; renderProfilo(); });
   $('btnEsci').addEventListener('click', esci);
   $('fProf').addEventListener('submit', async e => {

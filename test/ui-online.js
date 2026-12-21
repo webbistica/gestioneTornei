@@ -35,7 +35,7 @@ const fs = require('fs');
   await q.goto(`http://127.0.0.1:8765/index.html?t=${tid}&a=${at.atleta_id}&c=${at.codice}`); await q.waitForTimeout(600);
   console.log('url dopo QR:', q.url());
   await q.fill('#pNick', 'Il Muro'); await q.fill('#pMotto', 'Nessuna palla è persa');
-  await q.click('#pEmoji [data-e="🦁"]'); await q.click('#pCol [data-c="#ff6b1a"]');
+  await q.click('#pEmoji [data-g=Animali]'); await q.click('#pEmoji [data-e="🦁"]'); await q.click('#pCol [data-c="#ff6b1a"]');
   await q.click('#fProf button[type=submit]'); await q.waitForTimeout(300);
   console.log('salvato:', await q.textContent('#fProf .ok').catch(() => 'NO'));
   await q.screenshot({ path: '/tmp/o3.png' });
