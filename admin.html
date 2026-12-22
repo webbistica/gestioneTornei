@@ -947,7 +947,7 @@ function renderImpostazioni() {
   $('lPN').hidden = !pari;
   $('notaPareggio').textContent = pari ? `Con ${c.bestOf} set si giocano tutti i set: vince chi ne vince ${Engine.setPerVincere(c.bestOf)}, a ${c.bestOf / 2}-${c.bestOf / 2} è pareggio. Di solito si danno più punti alla vittoria e meno al pareggio, ad esempio 3, 1 e 0.` : ''; $('cPSet').value = c.pSet; $('cPBye').value = c.pBye; $('cPF').value = c.pForfait; $('cPTar').value = c.pTardivo ?? 0;
   $('cOra').value = c.oraInizio || ''; $('cMinP').value = c.minPartita ?? 20; $('cMinPausa').value = c.minPausa ?? 5;
-  const or = Engine.orari(t);
+  const or = Engine.orari(t, undefined, checkinDi(t));
   $('notaOrari').textContent = or.length ? 'Programma previsto: ' + or.map(o => `T${o.turno} ${oraBreve(o.ora)}`).join(' · ') + '. Si aggiorna da solo con l\'ora reale di ogni turno ed è visibile anche ai giocatori.' : 'Con l\'ora di inizio la pagina calcola l\'orario previsto di ogni turno (partite per tavolo × minuti per partita + pausa) e lo mostra anche ai giocatori.';
   $('cRank').value = c.rankingOrdine;
   const opz = '<option value="">— nessuno —</option>' + Object.entries(Engine.SPAREGGI).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
@@ -960,8 +960,10 @@ function renderImpostazioni() {
   ['cFinBo', 'cCons', 'cTerzo'].forEach(id => { $(id).disabled = !c.finale; });
   $('notaFinale').textContent = c.finale ? `Finiti i ${c.turni} turni svizzeri, nella scheda “Fase finale” crei il tabellone con i primi ${c.finale} della classifica: 1° contro ultimo qualificato, 2° contro penultimo e così via, con 1° e 2° in due metà diverse.${c.consolation === 'non' ? ` La consolation è un secondo tabellone con i classificati dal ${c.finale + 1}° al ${c.finale * 2}° posto.` : c.consolation === 'perdenti' ? ' Nella consolation finisce chi perde il primo incontro del tabellone principale.' : ''}` : 'Dopo i turni svizzeri puoi giocare un tabellone a eliminazione diretta tra i primi classificati, con eventuale consolation.';
   renderCategorie();
-  const N = t.atleti.filter(a => a.stato !== 'ritirato').length;
-  $('consiglioTurni').textContent = N > 1 ? `Con ${N} atleti servono almeno ${Math.ceil(Math.log2(N))} turni per avere un solo vincitore a punteggio pieno; il massimo senza ripetere incontri è ${N - 1}. Con ${c.tavoli} tavoli si giocano ${Math.min(c.tavoli, Math.floor(N / 2))} partite alla volta${Math.floor(N / 2) > c.tavoli ? `, quindi ${Math.ceil(Math.floor(N / 2) / c.tavoli)} batterie per turno` : ''}.` : '';
+  let N = t.atleti.filter(a => a.stato !== 'ritirato').length;
+  const ga = Engine.giocatoriAttesi(t, checkinDi(t));
+  if (ga.conCheckin) N = ga.n;
+  $('consiglioTurni').textContent = N > 1 ? `Con ${N} atleti${ga.conCheckin ? ` (quelli che hanno fatto il check-in, su ${ga.iscritti} iscritti)` : ''} servono almeno ${Math.ceil(Math.log2(N))} turni per avere un solo vincitore a punteggio pieno; il massimo senza ripetere incontri è ${N - 1}. Con ${c.tavoli} tavoli si giocano ${Math.min(c.tavoli, Math.floor(N / 2))} partite alla volta${Math.floor(N / 2) > c.tavoli ? `, quindi ${Math.ceil(Math.floor(N / 2) / c.tavoli)} batterie per turno` : ''}.` : '';
 }
 
 /* ---------- Fase finale ---------- */
@@ -1089,7 +1091,7 @@ function messaggioTurno(t, k) {
   const r = t.turni[k - 1];
   const righe = [...r.abbinamenti].sort((x, y) => (x.batteria - y.batteria) || (x.tavolo - y.tavolo))
     .map(m => `Tavolo ${m.tavolo}${m.batteria > 1 ? ` (${m.batteria}ª batteria)` : ''}: ${nomeDi(t, m.a)} – ${nomeDi(t, m.b)}${m.ris ? ` ${Engine.esito(m, t.cfg) ? risBreve(m, t) : ''}` : ''}`);
-  const or = Engine.orari(t).find(o => o.turno === k + 1);
+  const or = Engine.orari(t, undefined, checkinDi(t)).find(o => o.turno === k + 1);
   return [`🏓 ${t.nome} · Turno ${k} di ${t.cfg.turni}`, '', ...righe,
     ...(r.bye ? [`Riposa: ${nomeDi(t, r.bye)}`] : []),
     ...(or && k === t.turni.length ? ['', `Prossimo turno previsto verso le ${oraBreve(or.ora)}`] : []),
@@ -1097,7 +1099,7 @@ function messaggioTurno(t, k) {
 }
 const risBreve = (m, t) => { const e = Engine.esito(m, t.cfg); return e.wo ? '(forfait)' : `${e.setA}-${e.setB}`; };
 function orarioTurni(t, k) {
-  const r = t.turni[k - 1], or = Engine.orari(t), dopo = or.find(o => o.turno === k + 1);
+  const r = t.turni[k - 1], or = Engine.orari(t, undefined, checkinDi(t)), dopo = or.find(o => o.turno === k + 1);
   const pezzi = [];
   const qui = or.find(o => o.turno === k);
   if (qui && !qui.reale) pezzi.push(`inizio previsto alle ${oraBreve(qui.ora)}`);

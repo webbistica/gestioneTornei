@@ -475,10 +475,20 @@ const Engine = (() => {
   /* Orari previsti: inizio di ogni turno. Per i turni già generati vale l'ora in cui sono stati generati (t.inizio), se non è prima di quella prevista;
      per gli altri si stima da durata della partita, numero di batterie (partite / tavoli) e pausa.
      Restituisce un array di { turno, ora (ms), reale, ritardo } oppure [] se manca l'ora di inizio. */
-  function orari(T, adesso = Date.now()) {
+  /* Quanti giocheranno il prossimo turno: esclusi ritirati e assenti; con "gioca solo chi ha fatto il check-in"
+     contano solo gli arrivati (`ci`: id -> ora), appena almeno due hanno fatto il check-in. */
+  function giocatoriAttesi(T, ci) {
+    const att = T.atleti.filter(a => a.stato !== 'ritirato' && !a.assente);
+    if (T.cfg.checkinObbligatorio && ci) {
+      const arr = att.filter(a => ci[a.id]);
+      if (arr.length >= 2) return { n: arr.length, conCheckin: true, iscritti: att.length };
+    }
+    return { n: att.length, conCheckin: false, iscritti: att.length };
+  }
+  function orari(T, adesso = Date.now(), ci = null) {
     const cfg = T.cfg, out = [];
     const min = Math.max(1, +cfg.minPartita || 20) * 60000, pausa = Math.max(0, +cfg.minPausa || 0) * 60000;
-    const attivi = T.atleti.filter(a => a.stato !== 'ritirato').length;
+    const attivi = giocatoriAttesi(T, ci).n;
     const batterie = r => r ? Math.max(1, ...r.abbinamenti.map(m => m.batteria || 1)) : Math.max(1, Math.ceil(Math.floor(attivi / 2) / Math.max(1, cfg.tavoli || 1)));
     let prossimo = null;
     if (/^\d{1,2}:\d{2}$/.test(cfg.oraInizio || '') && T.data) prossimo = new Date(`${T.data}T${cfg.oraInizio.padStart(5, '0')}`).getTime();
@@ -822,7 +832,7 @@ const Engine = (() => {
 
   function turnoCompleto(t) { return t.abbinamenti.every(m => m.ris); }
 
-  return { setPerVincere, ammettePareggio, maxWeightMatching, erroreSet, analizzaParziali, SPAREGGI, SIGLE, cfgDefault, seedOrder, seedIndex, erroreRisultato, esito, calcola, classifica, accoppia, turnoCompleto, haRanking, orari,
+  return { setPerVincere, ammettePareggio, maxWeightMatching, erroreSet, analizzaParziali, SPAREGGI, SIGLE, cfgDefault, seedOrder, seedIndex, erroreRisultato, esito, calcola, classifica, accoppia, turnoCompleto, haRanking, orari, giocatoriAttesi,
     creaFinale, propagaFinale, partiteFinale, tavoliFinale, podioFinale, vincitore, perdente, bestOfFinale, cfgFinale, nomeGiro };
 })();
 if (typeof module !== 'undefined') module.exports = Engine;

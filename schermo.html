@@ -137,7 +137,7 @@ function mostra() {
   if (pagina >= sc.length) pagina = 0;
   const s = sc[pagina];
   const st = Engine.calcola(T);
-  const or = Engine.orari(T);
+  const or = Engine.orari(T, undefined, presenze);
   if (s.tipo === 'attesa') {
     const iscr = T.atleti.filter(a => a.stato !== 'ritirato');
     const arr = iscr.filter(a => presenze[a.id]).length;
