@@ -1099,7 +1099,9 @@ const risBreve = (m, t) => { const e = Engine.esito(m, t.cfg); return e.wo ? '(f
 function orarioTurni(t, k) {
   const r = t.turni[k - 1], or = Engine.orari(t), dopo = or.find(o => o.turno === k + 1);
   const pezzi = [];
-  if (r.inizio) pezzi.push(`iniziato alle ${oraBreve(r.inizio)}`);
+  const qui = or.find(o => o.turno === k);
+  if (qui && !qui.reale) pezzi.push(`inizio previsto alle ${oraBreve(qui.ora)}`);
+  else if (r.inizio) pezzi.push(`iniziato alle ${oraBreve(r.inizio)}`);
   if (dopo && k === t.turni.length) pezzi.push(`prossimo turno previsto verso le ${oraBreve(dopo.ora)}`);
   return pezzi.length ? `<span class="note" style="margin-left:auto">${pezzi.join(' · ')}</span>` : '';
 }

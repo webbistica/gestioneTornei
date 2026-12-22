@@ -472,7 +472,7 @@ const Engine = (() => {
     return st;
   }
 
-  /* Orari previsti: inizio di ogni turno. Per i turni già generati vale l'ora reale (t.inizio);
+  /* Orari previsti: inizio di ogni turno. Per i turni già generati vale l'ora in cui sono stati generati (t.inizio), se non è prima di quella prevista;
      per gli altri si stima da durata della partita, numero di batterie (partite / tavoli) e pausa.
      Restituisce un array di { turno, ora (ms), reale, ritardo } oppure [] se manca l'ora di inizio. */
   function orari(T, adesso = Date.now()) {
@@ -484,7 +484,13 @@ const Engine = (() => {
     if (/^\d{1,2}:\d{2}$/.test(cfg.oraInizio || '') && T.data) prossimo = new Date(`${T.data}T${cfg.oraInizio.padStart(5, '0')}`).getTime();
     for (let k = 0; k < (cfg.turni || 0); k++) {
       const r = T.turni[k];
-      if (r && r.inizio) { out.push({ turno: k + 1, ora: r.inizio, reale: true }); prossimo = r.inizio; }
+      if (r && r.inizio) {
+        // turno già generato: si gioca da quando è stato generato, ma non prima dell'orario previsto
+        // (gli accoppiamenti si possono preparare in anticipo, per esempio prima dell'ora di inizio)
+        const ora = prossimo === null ? r.inizio : Math.max(r.inizio, prossimo);
+        out.push({ turno: k + 1, ora, reale: ora === r.inizio });
+        prossimo = ora;
+      }
       else if (prossimo === null) return out.length ? out : [];
       else {
         // il prossimo da generare: se il turno precedente è finito può partire prima, mai nel passato
