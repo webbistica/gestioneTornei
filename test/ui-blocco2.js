@@ -63,15 +63,12 @@ const fs = require('fs');
   let giro = 0;
   while (giro++ < 10) {
     console.log('fase', giro, (await p.textContent('#v-turni h2')).trim(), '| chips', await p.$$eval('#v-turni .chips button', b => b.map(x => x.textContent).join(' ')));
-    const ids = await p.$$eval('#v-turni [data-fm]', b => b.filter(x => x.textContent.startsWith('Inserisci')).map(x => x.dataset.fm));
+    const ids = await p.$$eval('#v-turni article[data-m]', b => b.filter(x => !x.classList.contains('ok') && x.querySelector('[data-side=sa]')).map(x => x.dataset.m));
     for (const id of ids) {
-      await p.click(`#v-turni [data-fm="${id}"]`); await p.waitForTimeout(80);
-      if (giro === 1 && id === ids[0]) { // prima partita: un errore, poi i parziali
-        await p.fill('#fPa0', '11'); await p.fill('#fPb0', '9'); await p.click('#dlgA button.pri'); await p.waitForTimeout(80);
-        console.log('errore dialogo:', await p.textContent('#dlgB .err'));
-        for (const [i, a, bb] of [[1, 11, 7], [2, 11, 5]]) { await p.fill('#fPa' + i, String(a)); await p.fill('#fPb' + i, String(bb)); }
-      } else { await p.selectOption('#fSa', '3'); await p.selectOption('#fSb', String(giro % 3)); }
-      await p.click('#dlgA button.pri'); await p.waitForTimeout(80);
+      if (giro === 1 && id === ids[0]) { // prima partita: punteggi dei set nei campi
+        for (const [i, a, bb] of [[0, 11, 9], [1, 11, 7], [2, 11, 5]]) { await p.fill(`#pa-${id}-${i}`, String(a)); await p.fill(`#pb-${id}-${i}`, String(bb)); await p.press(`#pb-${id}-${i}`, 'Tab'); await p.waitForTimeout(60); }
+        console.log('parziali finale:', JSON.stringify((await S()).finale.tabelloni[0].giri[0].find(m => m.id === id).ris));
+      } else { await p.selectOption(`#sa-${id}`, '3'); await p.selectOption(`#sb-${id}`, String(giro % 3)); await p.waitForTimeout(80); }
     }
     if (giro === 1) await p.screenshot({ path: '/tmp/ft/b2-finale1.png', fullPage: true });
     if (!(await p.$('[data-act=genFase]'))) break;

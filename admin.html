@@ -1068,12 +1068,27 @@ function renderFase(el, chips) {
   const carta = x => {
     const m = x.m, e = m.ris ? Engine.esito(m, cfg) : null;
     const gi = (id, lato) => `<div class="pl ${lato} ${e && e.vincitore === lato ? 'w' : ''}"><span class="nm">${id ? esc(nomeDi(t, id)) : '<i>da definire</i>'}</span><small>${e ? (e.wo ? (e.vincitore === lato ? 'vince a forfait' : 'forfait') : `${lato === 'a' ? e.setA : e.setB} set`) : ''}</small></div>`;
-    const pz = e?.parziali ? e.parziali.map(p => p.join('-')).join('  ') : '';
+    const tipo = m.ris?.tipo || 'normale', wo = tipo !== 'normale', need = Engine.setPerVincere(bo);
+    const opz = (v, sel) => `<option value="${v}" ${sel ? 'selected' : ''}>${v === '' ? '–' : v}</option>`;
+    const setOpz = side => ['', ...Array.from({ length: need + 1 }, (_, i) => i)].map(v => opz(v, m.ris && !wo && v !== '' && m.ris[side] === v)).join('');
+    const campi = m.a && m.b ? `<div class="rs">
+        <select id="sa-${esc(m.id)}" data-side="sa" aria-label="Set vinti da ${esc(nomeDi(t, m.a))}" ${wo ? 'disabled' : ''}>${setOpz('sa')}</select>
+        <span>–</span>
+        <select id="sb-${esc(m.id)}" data-side="sb" aria-label="Set vinti da ${esc(nomeDi(t, m.b))}" ${wo ? 'disabled' : ''}>${setOpz('sb')}</select>
+        <select id="tp-${esc(m.id)}" class="tp" data-side="tipo" aria-label="Tipo di risultato">
+          ${[['normale', 'Partita giocata'], ['wo_b', `Forfait di ${nomeDi(t, m.b)}`], ['wo_a', `Forfait di ${nomeDi(t, m.a)}`]].map(([v, l]) => `<option value="${v}" ${tipo === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}
+        </select>
+        ${m.ris ? `<button data-act="cancella" title="Cancella risultato" aria-label="Cancella risultato">✕</button>` : ''}
+      </div>
+      ${wo ? '' : `<div class="pz">
+        <div class="pzt">Punteggi dei set (il risultato si compila da solo)</div>
+        <div class="pzg">${Array.from({ length: bo }, (_, i) => { const v = (bozze[m.id] || m.ris?.parziali || [])[i] || ['', '']; return `<div><span>${i + 1}°</span><input id="pa-${esc(m.id)}-${i}" data-pz="0" data-i="${i}" type="number" inputmode="numeric" min="0" value="${esc(v[0])}" aria-label="Set ${i + 1}, punti di ${esc(nomeDi(t, m.a))}"><span style="width:auto">–</span><input id="pb-${esc(m.id)}-${i}" data-pz="1" data-i="${i}" type="number" inputmode="numeric" min="0" value="${esc(v[1])}" aria-label="Set ${i + 1}, punti di ${esc(nomeDi(t, m.b))}"></div>`; }).join('')}</div>
+      </div>`}
+      <p class="err" id="err-${esc(m.id)}"></p>` : '';
     return `<article class="m ${m.ris ? 'ok' : ''}" data-m="${esc(m.id)}"><div class="mh"><b>${m.tavolo ? `Tavolo ${m.tavolo}` : m.ris ? 'Giocata' : 'In attesa di tavolo'}</b><span>${esc(x.tab.id === 'p' ? x.giro : `${x.tab.nome} · ${x.giro}`)}</span></div>
       <div class="tbl">${gi(m.a, 'a')}<i class="net"></i>${gi(m.b, 'b')}</div>
-      ${pz ? `<p class="note" style="margin:6px 0 0">${pz}</p>` : ''}
       ${boxProposta(t, m)}
-      ${m.a && m.b ? `<div class="row" style="margin-top:8px"><button data-fm="${esc(m.id)}">${m.ris ? 'Modifica risultato' : 'Inserisci risultato'}</button></div>` : ''}</article>`;
+      ${campi}</article>`;
   };
   const fatte = pronte.filter(x => x.m.ris).length;
   el.innerHTML = `${chips}<h2 class="head2">${esc(f.nome)}</h2>
@@ -1228,36 +1243,40 @@ async function genera(consentiRipetizioni = false, confermato = false) {
   salva(); renderTutto();
 }
 
+/* Dopo un risultato: nella fase finale il vincitore avanza e si riassegnano i tavoli. */
+function dopoRis(t, x) { if (x.finale) { Engine.propagaFinale(t); Engine.tavoliFinale(t); } salva(); }
 function salvaRisultato(card) {
   const t = T();
-  const m = t.turni[turnoVisto - 1].abbinamenti.find(x => x.id === card.dataset.m);
+  const x = trovaMatch(t, card.dataset.m); if (!x) return;
+  const m = x.m, bo = x.bo;
   const tipo = card.querySelector('[data-side=tipo]').value;
   const err = card.querySelector('.err');
   err.textContent = '';
-  if (tipo !== 'normale') { m.ris = { tipo }; salva(); rinfresca(); return; }
+  if (tipo !== 'normale') { m.ris = { tipo }; dopoRis(t, x); rinfresca(); return; }
   const va = card.querySelector('[data-side=sa]').value, vb = card.querySelector('[data-side=sb]').value;
-  if (m.ris && m.ris.tipo !== 'normale') { m.ris = null; salva(); rinfresca(); return; }
-  if (va === '' || vb === '') { if (m.ris) { m.ris = null; salva(); rinfresca(); } return; }
-  const e = Engine.erroreRisultato(+va, +vb, t.cfg.bestOf);
-  if (e) { err.textContent = e; if (m.ris) { m.ris = null; salva(); } return; }
+  if (m.ris && m.ris.tipo !== 'normale') { m.ris = null; dopoRis(t, x); rinfresca(); return; }
+  if (va === '' || vb === '') { if (m.ris) { m.ris = null; dopoRis(t, x); rinfresca(); } return; }
+  const e = Engine.erroreRisultato(+va, +vb, bo);
+  if (e) { err.textContent = e; if (m.ris) { m.ris = null; dopoRis(t, x); } return; }
   const pz = m.ris?.parziali && m.ris.sa === +va && m.ris.sb === +vb ? m.ris.parziali : null;
   if (!pz) delete bozze[m.id];
   m.ris = { tipo: 'normale', sa: +va, sb: +vb, ...(pz ? { parziali: pz } : {}) };
-  salva(); rinfresca();
+  dopoRis(t, x); rinfresca();
   renderTesta();
 }
 
 function salvaParziali(card) {
   const t = T(), id = card.dataset.m;
-  const m = t.turni[turnoVisto - 1].abbinamenti.find(x => x.id === id);
+  const x = trovaMatch(t, id); if (!x) return;
+  const m = x.m, bo = x.bo;
   const err = card.querySelector('.err');
-  const arr = Array.from({ length: t.cfg.bestOf }, (_, i) => [0, 1].map(k => { const v = card.querySelector(`[data-pz="${k}"][data-i="${i}"]`)?.value ?? ''; return v === '' ? '' : +v; }));
+  const arr = Array.from({ length: bo }, (_, i) => [0, 1].map(k => { const v = card.querySelector(`[data-pz="${k}"][data-i="${i}"]`)?.value ?? ''; return v === '' ? '' : +v; }));
   while (arr.length && arr[arr.length - 1][0] === '' && arr[arr.length - 1][1] === '') arr.pop();
   bozze[id] = arr;
   err.textContent = '';
-  if (!arr.length) { delete bozze[id]; if (m.ris?.parziali) { delete m.ris.parziali; salva(); rinfresca(); } return; }
+  if (!arr.length) { delete bozze[id]; if (m.ris?.parziali) { delete m.ris.parziali; dopoRis(t, x); rinfresca(); } return; }
   if (arr.some(s => (s[0] === '') !== (s[1] === ''))) return; // set a metà: si aspetta l'altro punteggio
-  const r = Engine.analizzaParziali(arr, t.cfg.bestOf, t.cfg.puntiSet || 11);
+  const r = Engine.analizzaParziali(arr, bo, t.cfg.puntiSet || 11);
   if (r.errore) { err.textContent = r.errore; return; }
   if (!r.finita) {
     if (!m.ris) { card.querySelector('[data-side=sa]').value = r.sa; card.querySelector('[data-side=sb]').value = r.sb; }
@@ -1268,12 +1287,12 @@ function salvaParziali(card) {
   delete bozze[id];
   // in vista Lista, a partita chiusa il cursore passa al primo set della prossima partita senza risultato
   let prossimo = null;
-  if (vistaTurni === 'lista') {
+  if (vistaTurni === 'lista' && !x.finale) {
     const ab = t.turni[turnoVisto - 1].abbinamenti, k = ab.findIndex(x => x.id === id);
     const nx = [...ab.slice(k + 1), ...ab.slice(0, k)].find(x => !x.ris);
     if (nx) prossimo = `pa-${nx.id}-0`;
   }
-  salva(); rinfresca(prossimo); renderTesta();
+  dopoRis(t, x); rinfresca(prossimo); renderTesta();
 }
 
 function aggiungiAtleta(nome, societa, ranking, extra = {}) {
@@ -1407,7 +1426,7 @@ $('v-turni').addEventListener('click', async e => {
     renderTurni(); renderTesta(); aggiornaBadge();
     return;
   }
-  if (act === 'cancella') { const card = b.closest('[data-m]'); const m = t.turni[turnoVisto - 1].abbinamenti.find(x => x.id === card.dataset.m); m.ris = null; delete bozze[m.id]; salva(); renderTurni(); }
+  if (act === 'cancella') { const x = trovaMatch(t, b.closest('[data-m]').dataset.m); if (!x) return; x.m.ris = null; delete bozze[x.m.id]; dopoRis(t, x); renderTurni(); }
   if (act === 'tavoli') {
     const tav = Math.max(1, t.cfg.tavoli | 0);
     t.turni[turnoVisto - 1].abbinamenti.forEach((m, k) => { m.tavolo = (k % tav) + 1; m.batteria = Math.floor(k / tav) + 1; });
