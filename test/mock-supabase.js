@@ -7,7 +7,7 @@
   const xhr = (m, body) => { const x = new XMLHttpRequest(); x.open(m, window.MOCK_REMOTO, false); x.send(body); return x.responseText; };
   const load = () => {
     const d = JSON.parse((window.MOCK_REMOTO ? xhr('GET') : localStorage.getItem(K)) || vuoto);
-    d.archivio = d.archivio || []; d.proposte = d.proposte || []; d.presenze = d.presenze || [];
+    d.archivio = d.archivio || []; d.proposte = d.proposte || []; d.presenze = d.presenze || []; d.iscrizioni = d.iscrizioni || [];
     if (window.MOCK_REMOTO) d.sess = JSON.parse(localStorage.getItem(K + 'sess') || 'null');
     return d;
   };
@@ -15,7 +15,7 @@
     if (!window.MOCK_REMOTO) return localStorage.setItem(K, JSON.stringify(d));
     localStorage.setItem(K + 'sess', JSON.stringify(d.sess)); const { sess, ...resto } = d; xhr('POST', JSON.stringify(resto));
   };
-  const pk = { tornei: ['id'], profili: ['torneo_id', 'atleta_id'], codici: ['torneo_id', 'atleta_id'], proposte: ['torneo_id', 'match_id'], archivio: ['id'], presenze: ['torneo_id', 'atleta_id'] };
+  const pk = { tornei: ['id'], profili: ['torneo_id', 'atleta_id'], codici: ['torneo_id', 'atleta_id'], proposte: ['torneo_id', 'match_id'], archivio: ['id'], presenze: ['torneo_id', 'atleta_id'], iscrizioni: ['id'] };
   function builder(table) {
     const st = { op: 'select', filters: [], rows: null, single: false, lim: null, ret: false };
     const b = {
@@ -38,6 +38,7 @@
         let rows = d[table].filter(match);
         if (table === 'codici') rows = rows.filter(r => d.tornei.some(t => t.id === r.torneo_id && t.owner === uid));
         if (table === 'archivio') rows = rows.filter(r => r.owner === uid);
+        if (table === 'iscrizioni') rows = rows.filter(r => d.tornei.some(t => t.id === r.torneo_id && t.owner === uid));
         if (st.lim) rows = rows.slice(0, st.lim);
         return { data: st.single ? (rows[0] || null) : rows, error: null };
       }
@@ -85,12 +86,23 @@
       if (fn === 'proponi_risultato') {
         if (!ok) return { data: false, error: null };
         const t = d.tornei.find(x => x.id === a.p_torneo); const ult = t.dati.turni[t.dati.turni.length - 1];
-        const m = ult && ult.abbinamenti.find(x => x.id === a.p_match);
-        if (!m || (m.a !== a.p_atleta && m.b !== a.p_atleta)) return { data: null, error: { message: 'Puoi inserire solo il risultato della tua partita del turno in corso' } };
+        let m = ult && ult.abbinamenti.find(x => x.id === a.p_match);
+        const F = t.dati.finale;
+        if (!m && F) m = F.tabelloni.flatMap(tb => tb.giri.flat()).find(x => x.id === a.p_match) || (F.terzo && F.terzo.id === a.p_match ? F.terzo : null);
+        if (!m || !m.a || !m.b) return { data: null, error: { message: 'Partita non trovata tra quelle in corso' } };
+        if (!t.dati.cfg.arbitri && m.a !== a.p_atleta && m.b !== a.p_atleta) return { data: null, error: { message: 'Puoi inserire solo il risultato della tua partita' } };
         if (m.ris) return { data: null, error: { message: 'Il risultato di questa partita è già stato registrato' } };
         d.proposte = (d.proposte || []).filter(x => !(x.torneo_id === a.p_torneo && x.match_id === a.p_match));
         d.proposte.push({ torneo_id: a.p_torneo, match_id: a.p_match, atleta_id: a.p_atleta, sa: a.p_sa, sb: a.p_sb, parziali: a.p_parziali, creato: new Date().toISOString() });
         save(d); return { data: true, error: null };
+      }
+      if (fn === 'richiedi_iscrizione') {
+        const t = d.tornei.find(x => x.id === a.p_torneo);
+        if (!t || !t.dati.cfg.iscrizioniAperte) return { data: null, error: { message: 'Le iscrizioni a questo torneo sono chiuse' } };
+        if (a.p_fitet && d.iscrizioni.some(x => x.torneo_id === a.p_torneo && x.fitet_id === a.p_fitet)) return { data: null, error: { message: 'Hai già chiesto l\'iscrizione: aspetta la conferma dell\'organizzatore' } };
+        const id = 'i' + Math.random().toString(36).slice(2, 10);
+        d.iscrizioni.push({ id, torneo_id: a.p_torneo, nome: a.p_nome.trim(), societa: a.p_societa || null, ranking: a.p_ranking, fitet_id: a.p_fitet, anno: a.p_anno, quando: new Date().toISOString() });
+        save(d); return { data: id, error: null };
       }
       if (fn === 'salva_profilo') {
         if (!ok) return { data: false, error: null };

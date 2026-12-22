@@ -187,7 +187,7 @@ const Comune = (() => {
   function tabellone(T, opz = {}) {
     const F = T.finale; if (!F) return '';
     const nome = opz.nome || (id => (T.atleti.find(a => a.id === id) || {}).nome || '—');
-    const cfg = Engine.cfgFinale(T.cfg);
+    const cfg = Engine.cfgFinale(T.cfg), vis = Engine.visibiliFinale(T);
     const riga = (m, lato, e) => {
       const id = m[lato];
       const testo = id === '' ? '<i>bye</i>' : id === null || id === undefined ? '<i>da definire</i>' : esc(nome(id));
@@ -197,7 +197,7 @@ const Comune = (() => {
     };
     const box = m => {
       const e = m.a && m.b && m.ris ? Engine.esito(m, cfg) : null;
-      const pronta = m.a && m.b && !m.ris;
+      const pronta = m.a && m.b && !m.ris && vis.has(m.id);
       if (m.a === '' || m.b === '') { if (!m.a && !m.b) return `<div class="tbM nulla"></div>`; }
       const click = opz.cliccabile && m.a && m.b;
       const pz = e && e.parziali ? e.parziali.map(s => `${s[0]}-${s[1]}`).join(' ') : '';
@@ -215,6 +215,57 @@ const Comune = (() => {
         <div class="tbW"><div class="tbG">${cols}${terzo}</div></div></section>`;
     }).join('');
   }
+  /* Statistiche di un giocatore: turni svizzeri e fase finale. */
+  function statistiche(T, id) {
+    const st = Engine.calcola(T)[id];
+    if (!st) return null;
+    const atl = Object.fromEntries(T.atleti.map(a => [a.id, a]));
+    const partite = st.storia.filter(x => ['V', 'N', 'P', 'wo2'].includes(x.tipo)).map(x => ({ fase: `Turno ${x.turno}`, avv: x.avv, esito: x.tipo === 'wo2' ? 'P' : x.tipo, set: x.wo ? 'forfait' : x.set, parziali: x.parziali || '', wo: x.wo }));
+    let { vittorie, pareggi, sconfitte, setV, setP, pf, ps } = st;
+    if (T.finale) {
+      const cfg = Engine.cfgFinale(T.cfg);
+      for (const x of Engine.partiteFinale(T)) {
+        const m = x.m; if (!m.ris || (m.a !== id && m.b !== id) || !m.a || !m.b) continue;
+        const e = Engine.esito(m, cfg); if (!e) continue;
+        const io = m.a === id ? 'a' : 'b', av = io === 'a' ? m.b : m.a;
+        const mieiSet = io === 'a' ? e.setA : e.setB, suoiSet = io === 'a' ? e.setB : e.setA;
+        const vinta = e.vincitore === io;
+        if (vinta) vittorie++; else sconfitte++;
+        setV += mieiSet; setP += suoiSet;
+        if (e.parziali) { pf += io === 'a' ? e.pfA : e.pfB; ps += io === 'a' ? e.pfB : e.pfA; }
+        partite.push({ fase: x.tab.id === 'p' ? x.giro : `${x.tab.nome}, ${x.giro}`, avv: av, esito: vinta ? 'V' : 'P', set: e.wo ? 'forfait' : `${mieiSet}-${suoiSet}`, parziali: e.parziali ? e.parziali.map(s => io === 'a' ? `${s[0]}-${s[1]}` : `${s[1]}-${s[0]}`).join(', ') : '', wo: e.wo });
+      }
+    }
+    let serie = 0, cur = 0;
+    for (const p of partite) { if (p.esito === 'V') { cur++; serie = Math.max(serie, cur); } else cur = 0; }
+    const battuti = [...new Set(partite.filter(p => p.esito === 'V' && !p.wo).map(p => p.avv))]
+      .filter(x => atl[x]).sort((x, y) => (+atl[y].ranking || 0) - (+atl[x].ranking || 0)).slice(0, 3);
+    return { partite, vittorie, pareggi, sconfitte, setV, setP, pf, ps, serie, serieAttuale: cur, battuti, bye: st.bye, conParziali: partite.some(p => p.parziali) };
+  }
+  function schedaGiocatore(T, id, opz = {}) {
+    const s = statistiche(T, id); if (!s) return '';
+    const nome = opz.nome || (x => (T.atleti.find(a => a.id === x) || {}).nome || '—');
+    const atl = Object.fromEntries(T.atleti.map(a => [a.id, a]));
+    const g = s.vittorie + s.pareggi + s.sconfitte;
+    if (!g) return `<p class="note">Nessuna partita giocata finora${s.bye ? ` (${s.bye} bye)` : ''}.</p>`;
+    const perc = (a, b) => a + b ? Math.round(a * 100 / (a + b)) + '%' : '—';
+    const box = (v, t) => `<div class="stB"><b>${v}</b><span>${t}</span></div>`;
+    return `<div class="stG">
+      ${box(`${s.vittorie}-${s.pareggi ? s.pareggi + '-' : ''}${s.sconfitte}`, s.pareggi ? 'vinte, pari, perse' : 'vinte e perse')}
+      ${box(perc(s.vittorie, s.sconfitte), 'partite vinte')}
+      ${box(`${s.setV}-${s.setP}`, `set (${perc(s.setV, s.setP)})`)}
+      ${s.conParziali ? box(`${s.pf}-${s.ps}`, 'punti fatti e subiti') : ''}
+      ${box(s.serie, 'miglior serie di vittorie')}
+      </div>
+      ${s.battuti.length ? `<p class="stBat"><b>Vittorie più belle:</b> ${s.battuti.map(x => `${esc(nome(x))}${atl[x].ranking ? ` <small>(${fmt(+atl[x].ranking)} pt)</small>` : ''}`).join(', ')}</p>` : ''}
+      <div class="scroll"><table class="stT"><thead><tr><th>Fase</th><th>Avversario</th><th></th><th>Set</th>${s.conParziali ? '<th class="hide-s">Punteggi</th>' : ''}</tr></thead><tbody>
+      ${s.partite.map(p => `<tr><td>${esc(p.fase)}</td><td>${esc(nome(p.avv))}</td><td><span class="stE ${p.esito}">${p.esito}</span></td><td>${esc(p.set)}</td>${s.conParziali ? `<td class="hide-s"><small>${esc(p.parziali)}</small></td>` : ''}</tr>`).join('')}
+      </tbody></table></div>`;
+  }
+  const CSS_STAT = `.stG{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin:0 0 14px}
+.stB{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--pan)}.stB b{display:block;font:700 26px/1.1 "Barlow Semi Condensed",Inter,sans-serif}.stB span{font-size:13px;color:var(--mut)}
+.stBat{margin:0 0 12px}.stT{width:100%;border-collapse:collapse}.stT th{text-align:left;font-size:13px;color:var(--mut);padding:6px 8px}.stT td{padding:6px 8px;border-top:1px solid var(--line)}
+.stE{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:6px;font-weight:700;color:#fff;background:var(--mut)}.stE.V{background:var(--ok)}.stE.P{background:var(--bad)}`;
   const CSS_TAB = `.tbS{margin:18px 0 26px}.tbS h3{font-size:24px;margin:0 0 8px}.tbPod{font-weight:600;margin:0 0 10px}
 .tbW{overflow-x:auto;padding-bottom:6px}.tbG{display:flex;gap:18px;align-items:stretch;min-width:max-content}
 .tbC{display:flex;flex-direction:column;width:220px}.tbC h4{margin:0 0 8px;font:600 13px/1.2 Inter,system-ui,sans-serif;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
@@ -227,7 +278,7 @@ button.tbM{cursor:pointer}button.tbM:hover{border-color:var(--acc)}
 .tbT,.tbP{display:block;font-size:11px;color:var(--mut)}.tbT{color:var(--accInk);font-weight:600}
 .tb3{justify-content:flex-end}.tb3 .tbL{flex:0}
 @media (max-width:600px){.tbC{width:170px}.tbG{gap:10px}}`;
-  if (typeof document !== 'undefined') document.head.insertAdjacentHTML('beforeend', `<style>${CSS_ANDAMENTO}${CSS_TAB}</style>`);
+  if (typeof document !== 'undefined') document.head.insertAdjacentHTML('beforeend', `<style>${CSS_ANDAMENTO}${CSS_TAB}${CSS_STAT}</style>`);
 
-  return { andamento, logoValido, preparaLogo, esc, fmt, GRUPPI, GRUPPI_IMG, AVATAR_IMG, CREDITI_IMG, EMOJI, COLORI, avatar, pubblico, client, nuovoCodice, urlPubblico, qrSvg, tabellone };
+  return { andamento, logoValido, preparaLogo, esc, fmt, GRUPPI, GRUPPI_IMG, AVATAR_IMG, CREDITI_IMG, EMOJI, COLORI, avatar, pubblico, client, nuovoCodice, urlPubblico, qrSvg, tabellone, statistiche, schedaGiocatore };
 })();

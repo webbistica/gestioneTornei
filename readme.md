@@ -3,7 +3,7 @@
 Gestione di tornei di tennistavolo a sistema svizzero (accoppiamenti in stile olandese FIDE, nessuno scontro ripetuto) con una pagina pubblica per i partecipanti.
 
 - **`admin.html`**: pagina dell'organizzatore. Atleti con ricerca nella classifica FITeT, turni con vista a griglia o a lista, risultati con i punteggi dei set (anche pareggi con un numero pari di set), approvazione dei risultati proposti dai giocatori, classifica a tabella o "Andamento" turno per turno, categorie con premiati, fase finale a eliminazione diretta (con consolation e finale per il 3° posto), regole e spareggi, logo del torneo, pubblicazione online, codici personali e QR. I tornei sono salvati nell'account e si aprono da più dispositivi.
-- **`index.html`**: pagina pubblica. Turno in corso, classifica (anche "Andamento" e per categoria), tabellone della fase finale, giocatori e orari previsti in diretta; ogni atleta, con il proprio codice, fa il check-in, sceglie nickname, avatar e motto e può proporre il risultato della sua partita.
+- **`index.html`**: pagina pubblica. Turno in corso, classifica (anche "Andamento" e per categoria), fase finale e tabellone, giocatori con la scheda delle statistiche (partite, set, punti, serie di vittorie, vittorie più belle), iscrizione dal link e orari previsti in diretta; ogni atleta, con il proprio codice, fa il check-in, sceglie nickname, avatar e motto e può proporre il risultato della sua partita.
 - **`schermo.html`**: schermo in sala per un televisore o un proiettore. Mostra a rotazione tavoli del turno (o partite e tabellone della fase finale), classifica e QR, e si aggiorna da solo.
 
 ## Messa in funzione (una volta sola)
@@ -27,7 +27,9 @@ Gestione di tornei di tennistavolo a sistema svizzero (accoppiamenti in stile ol
 5. Chi si iscrive a torneo iniziato entra dal turno successivo; per i turni saltati riceve i punti indicati in Impostazioni (*Punti per turno saltato da chi si iscrive in ritardo*, per esempio 0 o mezzo punto).
 6. I giocatori entrati col proprio codice possono proporre il risultato della loro partita del turno in corso. La proposta compare nella scheda **Turni** (con un contatore sulla scheda) e diventa ufficiale solo quando l'organizzatore preme *Approva*.
 7. Per rifare un turno, o ripartire dal primo, usa *Annulla ultimo turno* (anche più volte).
-8. Con la fase finale attiva, finiti i turni svizzeri, nella scheda **Fase finale** premi *Crea il tabellone*: 1° contro ultimo qualificato, con 1° e 2° in due metà diverse; se i qualificati non sono una potenza di 2 i primi passano il turno senza giocare. Clicca una partita per inserire il risultato: il vincitore avanza da solo e i tavoli vengono assegnati man mano che si liberano. *Copia messaggio* prepara l'elenco delle partite da giocare.
+8. Con la fase finale attiva, finiti i turni svizzeri, nella scheda **Turni** compare *Genera ottavi di finale* (o quarti, semifinali… secondo quanti si qualificano): la fase finale prosegue come turni aggiuntivi (8°, QF, SF, F) più la vista *Tabellone*. Il tabellone mette 1° contro ultimo qualificato, con 1° e 2° in due metà diverse; se i qualificati non sono una potenza di 2 i primi passano il turno senza giocare. *Inserisci risultato* apre il modulo della partita; finito un turno, *Genera …* passa al successivo. Consolation e finale per il 3° posto si giocano negli stessi turni.
+9. **Iscrizioni dal link** (scheda Online): chi apre la pagina pubblica, nella scheda Giocatori, può chiedere di iscriversi cercandosi nella classifica FITeT. Le richieste arrivano nella scheda Atleti (con un contatore): *Accetta* lo iscrive (con codice personale, ed entra dal turno successivo se il torneo è iniziato), *Rifiuta* cancella la richiesta.
+10. **Arbitri di tavolo** (scheda Online): ogni giocatore, con il suo codice, può inserire il risultato di qualunque partita in corso, anche della fase finale, e il risultato vale subito. Lo registra la pagina organizzatore, che deve restare aperta su un dispositivo; chi l'ha inserito resta segnato nel risultato.
 
 ## Più dispositivi
 
@@ -65,6 +67,7 @@ Test dell'interfaccia (Playwright, con un finto Supabase): servi la cartella con
 | `ui-lista.js` | Vista Lista dei turni e inserimento da tastiera |
 | `ui-andamento.js` | Classifica "Andamento" e logo |
 | `ui-giornata.js` | Orari, check-in, assenti, messaggio del turno, iscrizioni tardive, schermo in sala |
+| `ui-blocco3.js` | Iscrizione dal link, arbitri di tavolo (anche nella fase finale), statistiche del giocatore |
 | `ui-blocco2.js` | Categorie, stessa società, fase finale con consolation e 3° posto, pagina pubblica e schermo |
 | `ui-print.js` | Stampe |
 
@@ -78,8 +81,9 @@ Test dell'interfaccia (Playwright, con un finto Supabase): servi la cartella con
 | `tools/scarica-fitet.py` | Scarica la classifica regionale dal portale FITeT e aggiorna `dati/fitet/` e `js/fitet.js`. |
 | `tools/genera-avatar.mjs` | Rigenera gli avatar illustrati in `img/avatar/` (serve `npm i @dicebear/core@9 @dicebear/collection@9`). |
 | `img/avatar/` | Avatar illustrati in SVG, con licenze e crediti in `CREDITI.md`. |
-| `supabase/schema.sql` | Tabelle (`tornei`, `profili`, `codici`, `proposte`, `archivio`, `presenze`), regole di accesso (RLS) e funzioni `verifica_codice` / `salva_profilo` / `proponi_risultato` / `conferma_presenza`. |
+| `supabase/schema.sql` | Tabelle (`tornei`, `profili`, `codici`, `proposte`, `archivio`, `presenze`, `iscrizioni`), regole di accesso (RLS) e funzioni `verifica_codice` / `salva_profilo` / `proponi_risultato` / `conferma_presenza` / `richiedi_iscrizione`. |
 | `supabase/archivio.sql` | Solo la tabella privata dei tornei per più dispositivi (già inclusa in `schema.sql`). |
 | `supabase/presenze.sql` | Solo la tabella e la funzione del check-in (già incluse in `schema.sql`). |
+| `supabase/blocco3.sql` | Iscrizioni dal link e risultati inseriti dagli arbitri di tavolo (già inclusi in `schema.sql`). |
 | `test/` | Test del motore e dell'interfaccia (vedi sopra). |
 | `versione-claude/torneo.html` | Una prima versione a pagina singola usata dentro Claude, senza parte online. Non contiene le funzioni aggiunte dopo il 20/12/2026. |

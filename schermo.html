@@ -109,7 +109,7 @@ function schermate() {
   const r = T.turni[n - 1];
   const perPag = innerWidth / innerHeight > 1.2 ? 12 : 10;
   if (T.finale) {
-    const pronte = Engine.partiteFinale(T).filter(x => x.m.a && x.m.b && !x.m.ris).sort((x, y) => (!x.m.tavolo - !y.m.tavolo) || ((x.m.tavolo || 0) - (y.m.tavolo || 0)));
+    const pronte = Engine.partiteFinale(T).filter(x => x.m.a && x.m.b && !x.m.ris && Engine.visibiliFinale(T).has(x.m.id)).sort((x, y) => (!x.m.tavolo - !y.m.tavolo) || ((x.m.tavolo || 0) - (y.m.tavolo || 0)));
     for (let i = 0; i < pronte.length; i += perPag) out.push({ tipo: 'pronte', lista: pronte.slice(i, i + perPag) });
     for (const tab of T.finale.tabelloni) out.push({ tipo: 'tabellone', tab });
     const cl = Engine.classifica(T), righe = innerHeight > 700 ? 12 : 10;

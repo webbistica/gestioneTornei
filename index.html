@@ -76,6 +76,8 @@ tr.mio{background:light-dark(#fff1e8,#3a1d0c)}
 .pt{font-weight:700;font-size:18px}
 .gioc{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:14px}
 .card{border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;gap:12px;align-items:flex-start}
+a.card{color:inherit;text-decoration:none}
+.fris{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:10px;max-height:300px;overflow:auto}.fris li{padding:10px 14px;border-bottom:1px solid var(--line);cursor:pointer}.fris li:hover{background:var(--pan)}.fris small{color:var(--mut)}a.card:hover{border-color:var(--acc)}
 .card b{display:block;line-height:1.25}
 .card i{display:block;color:var(--mut);font-size:15px;margin-top:4px}
 .card small{color:var(--mut);font-size:13px}
@@ -123,7 +125,6 @@ tr.mio{background:light-dark(#fff1e8,#3a1d0c)}
     <nav id="nav" hidden>
       <a href="#turno">Turno</a>
       <a href="#classifica">Classifica</a>
-      <a href="#finale" id="navFinale" hidden>Fase finale</a>
       <a href="#giocatori">Giocatori</a>
       <a href="#profilo">Profilo</a>
     </nav>
@@ -196,20 +197,20 @@ function testa() {
   document.title = T.nome;
   const data = T.data ? new Date(T.data + 'T12:00').toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
   const att = T.atleti.filter(a => a.stato !== 'ritirato').length;
-  $('meta').innerHTML = esc([data, T.turni.length ? `Turno ${T.turni.length} di ${T.cfg.turni}` : `${T.cfg.turni} turni, non ancora iniziato`, `${att} atleti`].filter(Boolean).join(' · ')) + ' &nbsp; <span class="live">in diretta</span>';
+  $('meta').innerHTML = esc([data, T.finale ? `Fase finale: ${(Engine.fasiFinale(T).slice(0, T.finale.fasi ?? 99).slice(-1)[0] || {}).nome || ''}` : T.turni.length ? `Turno ${T.turni.length} di ${T.cfg.turni}` : `${T.cfg.turni} turni, non ancora iniziato`, `${att} atleti`].filter(Boolean).join(' · ')) + ' &nbsp; <span class="live">in diretta</span>';
   $('nav').hidden = false;
-  $('navFinale').hidden = !T.finale;
   document.querySelectorAll('nav a').forEach(a => { if (a.getAttribute('href') === '#' + vista()) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
 }
 
 function render() {
-  if (inserendo && vista() === 'turno' && T) { testa(); return; } // non cancellare il modulo mentre si scrive
+  if (inserendo && vista() === 'turno' && T) { testa(); return; }
+  if (iscr.aperto && vista() === 'giocatori' && T && document.activeElement?.closest?.('#fIscr')) { testa(); return; } // non cancellare il modulo mentre si scrive
   if (errore || !T) { $('app').innerHTML = `<p class="err">${esc(errore || 'Caricamento…')}</p>`; $('meta').textContent = ''; return; }
   testa();
   const v = vista();
   if (v === 'classifica') renderClassifica();
-  else if (v === 'finale' && T.finale) renderFinale();
   else if (v === 'giocatori') renderGiocatori();
+  else if (v.startsWith('g-')) renderGiocatore(decodeURIComponent(v.slice(2)));
   else if (v === 'profilo') renderProfilo();
   else renderTurno();
 }
@@ -242,27 +243,28 @@ async function checkin(btn) {
 
 /* Risultato inserito da un giocatore: in attesa dell'organizzatore. */
 const loggato = () => mio && !mio.daVerificare;
-function zonaProposta(m, ultimo) {
-  if (m.ris) return '';
+function zonaProposta(m, ultimo, bo = T.cfg.bestOf) {
+  if (m.ris || !m.a || !m.b) return '';
   const p = proposte[m.id];
-  const mia = ultimo && loggato() && [m.a, m.b].includes(mio.a);
+  const arb = !!T.cfg.arbitri;
+  const mia = ultimo && loggato() && ([m.a, m.b].includes(mio.a) || arb);
   const pz = p && Array.isArray(p.parziali) && p.parziali.length ? ` (${p.parziali.map(s => s.join('-')).join(', ')})` : '';
-  const attesa = p ? `<div class="prop">In attesa di approvazione: <b>${p.sa} – ${p.sb}</b>${esc(pz)}, inserito da ${esc(nick(p.atleta_id) || nomeDi(p.atleta_id))}</div>` : '';
+  const attesa = p ? `<div class="prop">${arb ? 'Risultato inviato, viene registrato tra pochi secondi' : 'In attesa di approvazione'}: <b>${p.sa} – ${p.sb}</b>${esc(pz)}, inserito da ${esc(nick(p.atleta_id) || nomeDi(p.atleta_id))}</div>` : '';
   if (!mia) return attesa;
-  if (inserendo !== m.id) return attesa + `<div style="margin-top:10px"><button class="pri" data-ins="${esc(m.id)}">${p ? 'Correggi il risultato' : 'Inserisci il risultato'}</button></div>`;
-  const bo = T.cfg.bestOf, need = Engine.setPerVincere(bo);
+  if (inserendo !== m.id) return attesa + `<div style="margin-top:10px"><button class="pri" data-ins="${esc(m.id)}">${p ? 'Correggi il risultato' : arb && ![m.a, m.b].includes(mio.a) ? 'Inserisci il risultato (arbitro)' : 'Inserisci il risultato'}</button></div>`;
+  const need = Engine.setPerVincere(bo);
   const parz = (p && Array.isArray(p.parziali) ? p.parziali : []);
   const opz = (side, v) => ['', ...Array.from({ length: need + 1 }, (_, i) => i)].map(x => `<option value="${x}" ${p && x !== '' && p[side] === x ? 'selected' : ''}>${x === '' ? '–' : x}</option>`).join('');
-  return attesa + `<form class="ins" data-form="${esc(m.id)}">
+  return attesa + `<form class="ins" data-form="${esc(m.id)}" data-bo="${bo}">
     <div class="note" style="margin:0">Punteggi dei set: a sinistra ${esc(nick(m.a) || nomeDi(m.a))}, a destra ${esc(nick(m.b) || nomeDi(m.b))}</div>
     <div class="pzg">${Array.from({ length: bo }, (_, i) => { const v = parz[i] || ['', '']; return `<div><span>${i + 1}°</span><input data-pz="0" data-i="${i}" type="number" inputmode="numeric" min="0" value="${esc(v[0])}" aria-label="Set ${i + 1}, punti di ${esc(nomeDi(m.a))}"><span style="width:auto">–</span><input data-pz="1" data-i="${i}" type="number" inputmode="numeric" min="0" value="${esc(v[1])}" aria-label="Set ${i + 1}, punti di ${esc(nomeDi(m.b))}"></div>`; }).join('')}</div>
     <div class="rs"><span class="note" style="margin:0">Set</span><select data-side="sa" aria-label="Set vinti da ${esc(nomeDi(m.a))}">${opz('sa')}</select><span>–</span><select data-side="sb" aria-label="Set vinti da ${esc(nomeDi(m.b))}">${opz('sb')}</select></div>
     <p class="err"></p>
-    <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="pri" type="submit">Invia all'organizzatore</button><button type="button" data-annulla>Annulla</button></div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="pri" type="submit">${arb ? 'Registra il risultato' : 'Invia all\'organizzatore'}</button><button type="button" data-annulla>Annulla</button></div>
   </form>`;
 }
 function leggiParziali(f) {
-  const arr = Array.from({ length: T.cfg.bestOf }, (_, i) => [0, 1].map(k => { const v = f.querySelector(`[data-pz="${k}"][data-i="${i}"]`).value; return v === '' ? '' : +v; }));
+  const arr = Array.from({ length: +f.dataset.bo || T.cfg.bestOf }, (_, i) => [0, 1].map(k => { const v = f.querySelector(`[data-pz="${k}"][data-i="${i}"]`).value; return v === '' ? '' : +v; }));
   while (arr.length && arr[arr.length - 1][0] === '' && arr[arr.length - 1][1] === '') arr.pop();
   return arr;
 }
@@ -273,7 +275,7 @@ async function inviaProposta(f) {
   let sa, sb2, parziali = null;
   if (arr.length) {
     if (arr.some(s => s[0] === '' || s[1] === '')) { err.textContent = 'Completa i punteggi di ogni set inserito.'; return; }
-    const r = Engine.analizzaParziali(arr, T.cfg.bestOf, T.cfg.puntiSet || 11);
+    const r = Engine.analizzaParziali(arr, +f.dataset.bo || T.cfg.bestOf, T.cfg.puntiSet || 11);
     if (r.errore) { err.textContent = r.errore; return; }
     if (!r.finita) { err.textContent = `${r.sa}-${r.sb}: la partita non è ancora finita.`; return; }
     sa = r.sa; sb2 = r.sb; parziali = r.set;
@@ -281,7 +283,7 @@ async function inviaProposta(f) {
     const va = f.querySelector('[data-side=sa]').value, vb = f.querySelector('[data-side=sb]').value;
     if (va === '' || vb === '') { err.textContent = 'Inserisci i punteggi dei set oppure almeno i set vinti.'; return; }
     sa = +va; sb2 = +vb;
-    const e = Engine.erroreRisultato(sa, sb2, T.cfg.bestOf);
+    const e = Engine.erroreRisultato(sa, sb2, +f.dataset.bo || T.cfg.bestOf);
     if (e) { err.textContent = e; return; }
   }
   const btn = f.querySelector('[type=submit]'); btn.disabled = true;
@@ -295,7 +297,7 @@ async function inviaProposta(f) {
 
 function giocatore(id, lato, e, st, seed) {
   const n = nick(id);
-  return `<div class="pl ${lato} ${e && e.vincitore === lato ? 'w' : ''}">${avatar(profili[id]?.avatar, nomeDi(id), 38)}<div><span class="nm">${esc(n || nomeDi(id))}</span><small>${n ? esc(nomeDi(id)) + ' · ' : ''}${fmt(st[id]?.punti ?? 0)} pt</small></div></div>`;
+  return `<div class="pl ${lato} ${e && e.vincitore === lato ? 'w' : ''}">${avatar(profili[id]?.avatar, nomeDi(id), 38)}<div><span class="nm">${esc(n || nomeDi(id))}</span><small>${n ? esc(nomeDi(id)) + (st ? ' · ' : '') : ''}${st ? `${fmt(st[id]?.punti ?? 0)} pt` : ''}</small></div></div>`;
 }
 
 function renderTurno() {
@@ -311,7 +313,12 @@ function renderTurno() {
       <div style="display:flex;gap:10px;flex-wrap:wrap"><a class="btn pri" href="#profilo">${mio && !mio.daVerificare ? 'Il mio profilo' : 'Crea il tuo profilo'}</a><a class="btn" href="#giocatori">Vedi gli iscritti</a></div></div>`;
     return;
   }
-  if (!turnoVisto || turnoVisto > n) turnoVisto = n;
+  const fasi = T.finale ? Engine.fasiFinale(T).slice(0, T.finale.fasi ?? 99) : [];
+  const tot = n + fasi.length + (fasi.length ? 1 : 0);
+  if (!turnoVisto || turnoVisto > tot) turnoVisto = n + fasi.length;
+  const etich = nome => ({ 'Sedicesimi di finale': '16°', 'Ottavi di finale': '8°', 'Quarti di finale': 'QF', 'Semifinali': 'SF', 'Finale': 'F' }[nome] || nome);
+  const chipsHtml = tot > 1 ? `<div class="chips">${T.turni.map((_, i) => `<a href="#turno" data-n="${i + 1}" aria-current="${i + 1 === turnoVisto}">T${i + 1}</a>`).join('')}${fasi.map((f, i) => `<a href="#turno" data-n="${n + i + 1}" aria-current="${n + i + 1 === turnoVisto}" title="${esc(f.nome)}">${etich(f.nome)}</a>`).join('')}${fasi.length ? `<a href="#turno" data-n="${tot}" aria-current="${tot === turnoVisto}">Tabellone</a>` : ''}</div>` : '';
+  if (turnoVisto > n) return renderFase(chipsHtml, turnoVisto === tot ? null : fasi[turnoVisto - n - 1], turnoVisto === n + fasi.length);
   const r = T.turni[turnoVisto - 1];
   const st = Engine.calcola(T, turnoVisto - 1);
   const fatti = r.abbinamenti.filter(m => m.ris).length;
@@ -326,20 +333,31 @@ function renderTurno() {
       <div class="ris">${ris}</div>${zonaProposta(m, turnoVisto === n)}</article>`;
   }).join('');
   const bye = r.bye ? `<div class="byec"><b>Riposa</b><span>${esc(nick(r.bye) || nomeDi(r.bye))} (bye, ${fmt(T.cfg.pBye)} pt)</span></div>` : '';
-  $('app').innerHTML = `${T.finale ? `<div class="panel" style="margin-bottom:16px"><b>È iniziata la fase finale.</b> <a href="#finale">Guarda il tabellone</a></div>` : ''}${n > 1 ? `<div class="chips">${T.turni.map((_, i) => `<a href="#turno" data-n="${i + 1}" aria-current="${i + 1 === turnoVisto}">T${i + 1}</a>`).join('')}</div>` : ''}
+  $('app').innerHTML = `${chipsHtml}
     <h2 class="head2">Turno ${turnoVisto}</h2>
     <p class="sub">${fatti} di ${r.abbinamenti.length} partite concluse${mio ? ' · la tua partita è evidenziata' : ''}${(() => { const o = Engine.orari(T, undefined, presenze).find(x => x.turno === n + 1); return o && turnoVisto === n ? ` · prossimo turno previsto verso le ${oraBreve(o.ora)}` : ''; })()}</p>
     ${turnoVisto === n ? boxCheckin() : ''}
     <div class="grid">${carte}${bye}</div>${turnoVisto === n ? programma() : ''}`;
 }
 
-function renderFinale() {
-  const pronte = Engine.partiteFinale(T).filter(x => x.m.a && x.m.b && !x.m.ris);
-  const mia = mio && pronte.find(x => [x.m.a, x.m.b].includes(mio.a));
-  $('app').innerHTML = `<h2 class="head2">Fase finale</h2>
-    <p class="sub">Eliminazione diretta, al meglio di ${Engine.bestOfFinale(T.cfg)} set. ${pronte.length ? `${pronte.length} ${pronte.length === 1 ? 'partita da giocare' : 'partite da giocare'} (bordo arancione).` : ''}</p>
-    ${mia ? `<div class="panel" style="margin-bottom:16px"><b>Tocca a te:</b> contro ${esc(nick(mia.m.a === mio.a ? mia.m.b : mia.m.a) || nomeDi(mia.m.a === mio.a ? mia.m.b : mia.m.a))}${mia.m.tavolo ? `, tavolo ${mia.m.tavolo}` : ', in attesa di un tavolo libero'}.</div>` : ''}
-    ${Comune.tabellone(T, { nome: id => nick(id) || nomeDi(id) })}`;
+function renderFase(chips, f, ultimaFase) {
+  if (!f) {
+    $('app').innerHTML = `${chips}<h2 class="head2">Tabellone</h2><p class="sub">Fase finale a eliminazione diretta, al meglio di ${Engine.bestOfFinale(T.cfg)} set.</p>${Comune.tabellone(T, { nome: id => nick(id) || nomeDi(id) })}`;
+    return;
+  }
+  const cfg = Engine.cfgFinale(T.cfg);
+  const vere = f.partite.filter(x => x.m.a && x.m.b);
+  const ordinate = mio ? [...vere].sort((x, y) => (+[y.m.a, y.m.b].includes(mio.a)) - (+[x.m.a, x.m.b].includes(mio.a))) : vere;
+  const bye = f.partite.filter(x => (x.m.a === '') !== (x.m.b === ''));
+  const carte = ordinate.map(x => {
+    const m = x.m, e = m.ris ? Engine.esito(m, cfg) : null;
+    const ris = !e ? `<span>${m.tavolo ? 'da giocare' : 'in attesa di un tavolo'}</span>` : e.wo ? `<b>Forfait</b><span>vince ${esc(nick(m[e.vincitore]) || nomeDi(m[e.vincitore]))}</span>` : `<b>${e.setA} – ${e.setB}</b><span>${e.parziali ? e.parziali.map(p => p.join('-')).join('  ') : ''}</span>`;
+    return `<article class="m ${mio && [m.a, m.b].includes(mio.a) ? 'mio' : ''}"><div class="mh"><b>${m.tavolo ? `Tavolo ${m.tavolo}` : '&nbsp;'}</b><span>${esc(x.tab.id === 'p' ? x.giro : `${x.tab.nome} · ${x.giro}`)}</span></div>
+      <div class="tbl">${giocatore(m.a, 'a', e, null)}<i class="net"></i>${giocatore(m.b, 'b', e, null)}</div><div class="ris">${ris}</div>${zonaProposta(m, ultimaFase, Engine.bestOfFinale(T.cfg))}</article>`;
+  }).join('');
+  $('app').innerHTML = `${chips}<h2 class="head2">${esc(f.nome)}</h2>
+    <p class="sub">Fase finale, al meglio di ${Engine.bestOfFinale(T.cfg)} set · ${vere.filter(x => x.m.ris).length} di ${vere.length} partite concluse${mio ? ' · la tua partita è in cima' : ''}</p>
+    <div class="grid">${carte}${bye.map(x => `<div class="byec"><b>Passa il turno</b><span>${esc(nick(x.m.a || x.m.b) || nomeDi(x.m.a || x.m.b))}</span></div>`).join('')}</div>`;
 }
 
 let visCl = 'tabella', selCl = null, catCl = '';
@@ -373,7 +391,79 @@ function renderGiocatori() {
   const att = [...T.atleti].sort((x, y) => seed[x.id] - seed[y.id]);
   const conProfilo = att.filter(a => profili[a.id]).length;
   $('app').innerHTML = `<h2 class="head2">Giocatori</h2><p class="sub">${att.length} ${att.length === 1 ? 'iscritto' : 'iscritti'}, ${conProfilo} ${conProfilo === 1 ? 'ha' : 'hanno'} personalizzato il profilo.</p>
-    <div class="gioc">${att.map(a => { const p = profili[a.id] || {}; return `<div class="card">${avatar(p.avatar, a.nome, 52)}<div><b>${esc(p.nickname || a.nome)}</b><small>${p.nickname ? esc(a.nome) + ' · ' : ''}${esc(a.societa || '')}${a.ranking ? ' · ' + fmt(a.ranking) + ' pt FITeT' : ''}</small>${p.motto ? `<i>“${esc(p.motto)}”</i>` : ''}</div></div>`; }).join('')}</div>`;
+    <div class="gioc">${att.map(a => { const p = profili[a.id] || {}; return `<a class="card" href="#g-${encodeURIComponent(a.id)}">${avatar(p.avatar, a.nome, 52)}<div><b>${esc(p.nickname || a.nome)}</b><small>${p.nickname ? esc(a.nome) + ' · ' : ''}${esc(a.societa || '')}${a.ranking ? ' · ' + fmt(a.ranking) + ' pt FITeT' : ''}</small>${p.motto ? `<i>“${esc(p.motto)}”</i>` : ''}</div></a>`; }).join('')}</div>
+    <p class="note">Tocca un giocatore per vedere le sue partite e le statistiche.</p>${zonaIscrizione()}`;
+  if (iscr.aperto) preparaRicerca();
+}
+
+/* ---------- Iscrizione dal link ---------- */
+const ISCR = 'pp-iscr-' + ID;
+const iscr = { aperto: false, scelto: null, lista: [] };
+const normN = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/['’`]/g, '').replace(/[^A-Z0-9]+/g, ' ').trim();
+const titoloN = s => String(s).toLowerCase().replace(/(^|[\s'-])([a-zà-ü])/g, (m, a, b) => a + b.toUpperCase());
+let FIT_PUB = null;
+function caricaFitet() {
+  if (FIT_PUB) return Promise.resolve(FIT_PUB);
+  return new Promise(res => {
+    const sc = document.createElement('script'); sc.src = 'js/fitet.js';
+    sc.onload = () => { FIT_PUB = FITET.righe.split('\n').map(r => { const [sp, id, nome, nato, , cat, punti, soc] = r.split('|'); return { fid: +id, nome, anno: +(String(nato).match(/(\d{4})$/) || [])[1] || null, cat, punti: +punti, soc: FITET.socs[+soc] || '', k: normN(nome) }; }); res(FIT_PUB); };
+    sc.onerror = () => res([]);
+    document.head.append(sc);
+  });
+}
+function zonaIscrizione() {
+  if (!T.cfg.iscrizioniAperte) return '';
+  let mia = null; try { mia = JSON.parse(localStorage.getItem(ISCR)); } catch (e) {}
+  if (mia) {
+    const dentro = T.atleti.find(a => (mia.fitet && a.fitetId === mia.fitet) || normN(a.nome) === normN(mia.nome));
+    return `<div class="panel" style="margin-top:18px">${dentro ? `<b>Sei iscritto, ${esc(dentro.nome)}!</b> Chiedi all'organizzatore il tuo codice personale per creare il profilo.` : `<b>Richiesta di iscrizione inviata</b> per ${esc(mia.nome)}: compari nell'elenco appena l'organizzatore la conferma.`}</div>`;
+  }
+  if (!iscr.aperto) return `<div class="panel" style="margin-top:18px"><b>Non sei nell'elenco?</b> <button class="pri" data-iscr-apri style="margin-left:8px">Iscriviti al torneo</button></div>`;
+  const f = iscr.scelto;
+  return `<div class="panel" style="margin-top:18px"><h3 style="font-size:22px;margin:0 0 8px">Iscriviti al torneo</h3>
+    <form class="form" id="fIscr">
+      <label>Cercati nella classifica FITeT<input id="iCerca" type="search" autocomplete="off" placeholder="Cognome e nome"></label>
+      <ul id="iRis" class="fris" hidden></ul>
+      <label>Nome e cognome<input id="iNome" required maxlength="80" value="${esc(f ? titoloN(f.nome) : '')}"></label>
+      <label>Società<input id="iSoc" maxlength="80" value="${esc(f ? f.soc : '')}"></label>
+      <p class="note" style="margin:0">${f ? `Punti FITeT: <b>${fmt(f.punti)}</b>` : 'Se non sei in classifica FITeT scrivi solo nome e società.'}</p>
+      <p class="err" id="iErr"></p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="pri" type="submit">Invia la richiesta</button><button type="button" data-iscr-chiudi>Annulla</button></div>
+    </form></div>`;
+}
+function preparaRicerca() {
+  const inp = $('iCerca'); if (!inp) return;
+  inp.addEventListener('input', async () => {
+    const lista = await caricaFitet(), tok = normN(inp.value).split(' ').filter(Boolean), ul = $('iRis');
+    iscr.lista = tok.length && normN(inp.value).length >= 2 ? lista.filter(x => { const w = x.k.split(' '); return tok.every(t => w.some(y => y.startsWith(t))); }).slice(0, 8) : [];
+    ul.hidden = !iscr.lista.length;
+    ul.innerHTML = iscr.lista.map((x, i) => `<li data-fi="${i}"><b>${esc(titoloN(x.nome))}</b> <small>${fmt(x.punti)} pt · ${esc(x.soc || '')}</small></li>`).join('');
+  });
+  $('iRis').addEventListener('click', e => { const li = e.target.closest('[data-fi]'); if (!li) return; iscr.scelto = iscr.lista[+li.dataset.fi]; renderGiocatori(); });
+  $('iNome').addEventListener('input', () => { if (iscr.scelto && normN($('iNome').value) !== iscr.scelto.k) { iscr.scelto = null; } });
+  $('fIscr').addEventListener('submit', async e => {
+    e.preventDefault();
+    const nome = $('iNome').value.trim(), f = iscr.scelto && normN(nome) === iscr.scelto.k ? iscr.scelto : null;
+    if (nome.length < 2) { $('iErr').textContent = 'Scrivi nome e cognome.'; return; }
+    if (T.atleti.some(a => (f && a.fitetId === f.fid) || normN(a.nome) === normN(nome))) { $('iErr').textContent = 'Risulti già iscritto: cerca il tuo nome nell\'elenco.'; return; }
+    const btn = e.target.querySelector('[type=submit]'); btn.disabled = true;
+    const { error } = await sb.rpc('richiedi_iscrizione', { p_torneo: ID, p_nome: nome, p_societa: $('iSoc').value.trim() || null, p_ranking: f ? f.punti : null, p_fitet: f ? f.fid : null, p_anno: f ? f.anno : null });
+    btn.disabled = false;
+    if (error) { $('iErr').textContent = error.message; return; }
+    try { localStorage.setItem(ISCR, JSON.stringify({ nome, fitet: f ? f.fid : null })); } catch (err) {}
+    iscr.aperto = false; renderGiocatori();
+  });
+}
+
+function renderGiocatore(id) {
+  const a = T.atleti.find(x => x.id === id);
+  if (!a) { $('app').innerHTML = '<p class="err">Giocatore non trovato.</p>'; return; }
+  const p = profili[id] || {};
+  const cl = T.turni.length ? Engine.classifica(T).find(c => c.id === id) : null;
+  $('app').innerHTML = `<p><a href="#giocatori">← Tutti i giocatori</a></p>
+    <div class="chi" style="margin-bottom:12px">${avatar(p.avatar, a.nome, 72)}<div><h2 class="head2" style="margin:0">${esc(p.nickname || a.nome)}</h2><small>${p.nickname ? esc(a.nome) + ' · ' : ''}${esc(a.societa || '')}${a.ranking ? ' · ' + fmt(a.ranking) + ' pt FITeT' : ''}</small>${p.motto ? `<i style="display:block">“${esc(p.motto)}”</i>` : ''}</div></div>
+    ${cl ? `<p class="sub">${cl.pos}° ${T.finale ? 'nella classifica dei turni svizzeri' : 'in classifica'} con ${fmt(cl.punti)} punti.</p>` : ''}
+    ${Comune.schedaGiocatore(T, id, { nome: x => nick(x) || nomeDi(x) })}`;
 }
 
 let bozza = null;
@@ -411,7 +501,8 @@ function renderProfilo() {
       <div><label>Colore</label><div class="pick" id="pCol">${COLORI.map(c => `<button type="button" class="col" data-c="${c}" style="background:${c}" aria-pressed="${bozza.colore === c}" aria-label="Colore ${c}"></button>`).join('')}</div></div>
       <p class="err" id="errProf"></p>
       <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="pri" type="submit">Salva profilo</button><button type="button" id="btnEsci">Non sono io</button></div>
-    </form></div>`;
+    </form></div>
+    ${T.turni.length ? `<h3 style="font-size:24px;margin:22px 0 10px">Le tue partite</h3>${Comune.schedaGiocatore(T, a.id, { nome: x => nick(x) || nomeDi(x) })}` : ''}`;
   const leggi = () => { bozza.nickname = $('pNick').value; bozza.motto = $('pMotto').value; };
   $('pEmoji').addEventListener('click', e => {
     const g = e.target.closest('[data-g]'); if (g) { leggi(); bozza.gruppo = g.dataset.g; renderProfilo(); return; }
@@ -447,6 +538,8 @@ function esci() { mio = null; bozza = null; try { localStorage.removeItem(MIO); 
 
 $('app').addEventListener('click', e => {
   const v = e.target.closest('[data-vis]'); if (v) { visCl = v.dataset.vis; renderClassifica(); return; }
+  if (e.target.closest('[data-iscr-apri]')) { iscr.aperto = true; renderGiocatori(); $('iCerca')?.focus(); return; }
+  if (e.target.closest('[data-iscr-chiudi]')) { iscr.aperto = false; iscr.scelto = null; renderGiocatori(); return; }
   const ct = e.target.closest('[data-cat]'); if (ct) { e.preventDefault(); catCl = ct.dataset.cat; renderClassifica(); return; }
   const sl = e.target.closest('[data-sel]'); if (sl && vista() === 'classifica') { selCl = sl.dataset.sel; renderClassifica(); return; }
   const c = e.target.closest('.chips [data-n]'); if (c) { e.preventDefault(); inserendo = null; turnoVisto = +c.dataset.n; renderTurno(); return; }
@@ -458,7 +551,7 @@ $('app').addEventListener('submit', e => { const f = e.target.closest('[data-for
 $('app').addEventListener('input', e => {
   const f = e.target.closest('[data-form]'); if (!f || e.target.dataset.pz === undefined) return;
   const arr = leggiParziali(f).filter(s => s[0] !== '' && s[1] !== '');
-  const r = Engine.analizzaParziali(arr, T.cfg.bestOf, T.cfg.puntiSet || 11);
+  const r = Engine.analizzaParziali(arr, +f.dataset.bo || T.cfg.bestOf, T.cfg.puntiSet || 11);
   if (!r.errore) { f.querySelector('[data-side=sa]').value = r.sa; f.querySelector('[data-side=sb]').value = r.sb; }
 });
 addEventListener('hashchange', () => { inserendo = null; if (vista() === 'turno') turnoVisto = null; render(); window.scrollTo(0, 0); });
@@ -466,7 +559,7 @@ addEventListener('hashchange', () => { inserendo = null; if (vista() === 'turno'
 carica();
 if (sb && ID) {
   sb.channel('torneo-' + ID)
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'tornei', filter: `id=eq.${ID}` }, p => { if (p.new?.dati) { const prima = T?.turni.length; T = p.new.dati; if (T.turni.length !== prima) turnoVisto = null; if (vista() !== 'profilo') render(); else testa(); } })
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'tornei', filter: `id=eq.${ID}` }, p => { if (p.new?.dati) { const chiave = x => x ? `${x.turni.length}/${x.finale?.fasi ?? (x.finale ? 'x' : '')}` : ''; const prima = chiave(T); T = p.new.dati; if (chiave(T) !== prima) turnoVisto = null; if (vista() !== 'profilo') render(); else testa(); } })
     .on('postgres_changes', { event: '*', schema: 'public', table: 'proposte' }, p => {
       const r = p.new?.torneo_id ? p.new : p.old; if (!r || r.torneo_id !== ID) return;
       if (p.eventType === 'DELETE') delete proposte[r.match_id]; else proposte[r.match_id] = r;

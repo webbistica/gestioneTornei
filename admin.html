@@ -190,7 +190,6 @@ dialog h3{font-size:26px;margin-bottom:8px}
     <nav role="tablist">
       <button role="tab" data-tab="turni" aria-selected="true">Turni</button>
       <button role="tab" data-tab="classifica" aria-selected="false">Classifica</button>
-      <button role="tab" data-tab="finale" aria-selected="false" hidden>Fase finale</button>
       <button role="tab" data-tab="atleti" aria-selected="false">Atleti</button>
       <button role="tab" data-tab="impostazioni" aria-selected="false">Impostazioni</button>
       <button role="tab" data-tab="online" aria-selected="false">Online</button>
@@ -204,7 +203,6 @@ dialog h3{font-size:26px;margin-bottom:8px}
 
     <section id="v-turni"></section>
     <section id="v-classifica" hidden></section>
-    <section id="v-finale" hidden></section>
 
     <section id="v-atleti" hidden>
       <div class="panel">
@@ -626,7 +624,12 @@ async function avviaOnline() {
     }
     if (vista === 'atleti' && r.torneo_id === S.corrente && !document.activeElement?.closest?.('#listaAtleti input, #listaAtleti select')) renderAtleti();
   }).subscribe();
-  setInterval(() => { if (sessione && !document.hidden) { caricaProposte(); if (cloudOk) caricaCloud(); if (vista === 'atleti') caricaPresenze(); } }, 60000);
+  sb.channel('iscrizioni').on('postgres_changes', { event: '*', schema: 'public', table: 'iscrizioni' }, p => {
+    const r = p.new?.torneo_id ? p.new : p.old;
+    if (r?.torneo_id && r.torneo_id !== S.corrente) return;
+    caricaIscrizioni();
+  }).subscribe();
+  setInterval(() => { if (sessione && !document.hidden) { caricaProposte(); caricaIscrizioni(); if (cloudOk) caricaCloud(); if (vista === 'atleti') caricaPresenze(); } }, 60000);
 }
 
 /* ---------- Check-in: i giocatori confermano la presenza dal telefono ---------- */
@@ -662,6 +665,41 @@ async function checkinManuale(t, id) {
   salva(); renderAtleti();
 }
 
+/* ---------- Iscrizioni dal link ---------- */
+const iscrizioni = {};   // torneo_id -> [richieste]
+async function caricaIscrizioni() {
+  const t = T();
+  if (!sb || !sessione || !t?.online) return;
+  const { data, error } = await sb.from('iscrizioni').select('*').eq('torneo_id', t.id);
+  if (error) return;
+  iscrizioni[t.id] = data.sort((a, b) => String(a.quando).localeCompare(String(b.quando)));
+  aggiornaBadgeAtleti();
+  if (vista === 'atleti' && !document.activeElement?.closest?.('#listaAtleti input, #listaAtleti select')) renderAtleti();
+}
+function aggiornaBadgeAtleti() {
+  const t = T(); if (!t) return;
+  const n = (iscrizioni[t.id] || []).length, tab = document.querySelector('nav [data-tab=atleti]');
+  tab.innerHTML = 'Atleti' + (n ? `<span class="badge" title="Richieste di iscrizione">${n}</span>` : '');
+}
+function boxIscrizioni(t) {
+  const lista = iscrizioni[t.id] || [];
+  if (!lista.length) return t.cfg.iscrizioniAperte && t.online ? `<p class="note">Iscrizioni dal link aperte: le richieste compaiono qui.</p>` : '';
+  return `<div class="panel ci"><div class="row sp" style="align-items:center"><b>${lista.length} ${lista.length === 1 ? 'richiesta' : 'richieste'} di iscrizione dalla pagina pubblica</b>${lista.length > 1 ? '<button data-act="iscrTutte">Accetta tutte</button>' : ''}</div>
+    <div class="scroll"><table class="at"><tbody>${lista.map(r => `<tr data-iscr="${esc(r.id)}"><td><b>${esc(r.nome)}</b><small class="note" style="display:block">${esc(r.societa || 'società non indicata')}${r.ranking ? ` · ${fmt(+r.ranking)} pt FITeT` : ' · senza ranking'}${t.atleti.some(a => (r.fitet_id && a.fitetId === r.fitet_id) || norm(a.nome) === norm(r.nome)) ? ' · <b>già iscritto?</b>' : ''}</small></td>
+      <td style="text-align:right;white-space:nowrap"><button class="pri" data-act="iscrSi">Accetta</button> <button class="del" data-act="iscrNo">Rifiuta</button></td></tr>`).join('')}</tbody></table></div>
+    <p class="note" style="margin:6px 0 0">Chi accetti riceve subito un codice personale${t.turni.length ? ` ed entra dal turno ${t.turni.length + 1}` : ''}: lo trovi nella scheda Online per comunicarglielo.</p></div>`;
+}
+async function gestisciIscrizione(t, id, accetta) {
+  const r = (iscrizioni[t.id] || []).find(x => x.id === id); if (!r) return;
+  if (accetta) {
+    aggiungiAtleta(r.nome, r.societa || '', r.ranking ?? '', { ...(r.fitet_id ? { fitetId: r.fitet_id } : {}), ...(r.anno ? { anno: r.anno } : {}) });
+    const a = t.atleti[t.atleti.length - 1];
+    if (t.codici && Object.keys(t.codici).length) t.codici[a.id] = Comune.nuovoCodice();
+  }
+  iscrizioni[t.id] = iscrizioni[t.id].filter(x => x.id !== id);
+  if (sb && sessione) await sb.from('iscrizioni').delete().eq('id', id);
+}
+
 /* ---------- Risultati proposti dai giocatori (da approvare) ---------- */
 const proposte = {};   // torneo_id -> match_id -> proposta
 async function caricaProposte() {
@@ -674,6 +712,12 @@ async function caricaProposte() {
   dopoProposte();
 }
 function dopoProposte() {
+  // Arbitri di tavolo: i risultati inseriti dai giocatori valgono subito (se sono validi)
+  for (const t of Object.values(S.tornei)) if (t.cfg.arbitri && t.online) {
+    let n = 0;
+    for (const mid of Object.keys(proposteAperte(t))) if (!applicaProposta(t, mid)) n++;
+    if (n) { salva(t); if (t === T()) renderTesta(); }
+  }
   aggiornaBadge();
   if (vista === 'turni' && !document.activeElement?.closest?.('#v-turni input, #v-turni select')) renderTurni();
 }
@@ -681,10 +725,30 @@ function dopoProposte() {
 function proposteAperte(t) {
   const out = {};
   for (const [mid, p] of Object.entries(proposte[t.id] || {})) {
-    const m = t.turni.flatMap(r => r.abbinamenti).find(x => x.id === mid);
-    if (m && !m.ris) out[mid] = p; else eliminaProposta(t, mid);
+    const x = trovaMatch(t, mid);
+    if (x && !x.m.ris && x.m.a && x.m.b) out[mid] = p; else eliminaProposta(t, mid);
   }
   return out;
+}
+/* Una partita per id: turni svizzeri o fase finale, con il suo formato. */
+function trovaMatch(t, mid) {
+  for (const r of t.turni) { const m = r.abbinamenti.find(x => x.id === mid); if (m) return { m, bo: t.cfg.bestOf, finale: false }; }
+  const f = t.finale ? Engine.partiteFinale(t).find(x => x.m.id === mid) : null;
+  return f ? { m: f.m, bo: Engine.bestOfFinale(t.cfg), finale: true } : null;
+}
+/* Registra un risultato proposto dai giocatori: null se va bene, altrimenti il motivo. */
+function applicaProposta(t, mid) {
+  const p = proposteAperte(t)[mid], x = trovaMatch(t, mid);
+  if (!p || !x) return 'proposta non trovata';
+  const parz = Array.isArray(p.parziali) && p.parziali.length ? p.parziali : null;
+  const er = parz ? Engine.analizzaParziali(parz, x.bo, t.cfg.puntiSet || 11) : null;
+  const e = Engine.erroreRisultato(p.sa, p.sb, x.bo) || er?.errore || (er && (er.sa !== p.sa || er.sb !== p.sb) ? 'set e punteggi non coincidono' : null);
+  if (e) return e;
+  x.m.ris = { tipo: 'normale', sa: p.sa, sb: p.sb, ...(parz ? { parziali: parz } : {}), da: p.atleta_id };
+  delete bozze[mid];
+  if (x.finale) { Engine.propagaFinale(t); Engine.tavoliFinale(t); }
+  eliminaProposta(t, mid);
+  return null;
 }
 const nProposte = t => Object.keys(proposteAperte(t)).length;
 function aggiornaBadge() {
@@ -709,7 +773,7 @@ function boxProposta(t, m) {
 async function sincronizza() {
   await caricaCloud();
   if (cloudOk) {
-    caricaProposte();
+    caricaProposte(); caricaIscrizioni();
     for (const t of Object.values(S.tornei)) if (t.online) inCoda.add(t.id);
     if (inCoda.size) pianificaPubblica([...inCoda][0]);
     return;
@@ -726,7 +790,7 @@ async function sincronizza() {
     else if ((loc.aggiornato || 0) > (rem.aggiornato || 0) && loc.online) pianificaPubblica(r.id);
   }
   if (arrivati) { salvaLocale(); renderTutto(); }
-  caricaProposte();
+  caricaProposte(); caricaIscrizioni();
   if (Object.values(S.tornei).some(t => t.online)) for (const t of Object.values(S.tornei)) if (t.online) inCoda.add(t.id);
   if (inCoda.size) pianificaPubblica([...inCoda][0]);
 }
@@ -755,7 +819,7 @@ function renderTesta() {
   $('titolo').textContent = t.nome || 'Torneo';
   const attivi = t.atleti.filter(a => a.stato !== 'ritirato').length;
   const data = t.data ? new Date(t.data + 'T12:00').toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
-  $('meta').textContent = [data, t.turni.length ? `Turno ${t.turni.length} di ${t.cfg.turni}` : `${t.cfg.turni} turni, non ancora iniziato`, `${attivi} atleti`, `${t.cfg.tavoli} tavoli`, `al meglio di ${t.cfg.bestOf} set`].filter(Boolean).join(' · ');
+  $('meta').textContent = [data, t.finale ? `Fase finale: ${(fasiViste(t).slice(-1)[0] || {}).nome || ''}` : t.turni.length ? `Turno ${t.turni.length} di ${t.cfg.turni}` : `${t.cfg.turni} turni, non ancora iniziato`, `${attivi} atleti`, `${t.cfg.tavoli} tavoli`, `al meglio di ${t.cfg.bestOf} set`].filter(Boolean).join(' · ');
   const lista = Object.values(S.tornei).sort((a, b) => (b.aggiornato || 0) - (a.aggiornato || 0));
   $('selTorneo').innerHTML = lista.map(x => `<option value="${esc(x.id)}" ${x.id === t.id ? 'selected' : ''}>${esc(x.nome || 'Torneo')}</option>`).join('');
   $('notaEsempio').hidden = !t.esempio;
@@ -776,9 +840,10 @@ function renderTurni() {
     azioni = `<button class="pri" data-act="genera" ${puoGenerare ? '' : 'disabled'}>Genera turno ${n + 1}</button>`;
     if (!ultimoCompleto) azioni += `<span class="note">Inserisci tutti i risultati del turno ${n} per generare il successivo.</span>`;
     else if (assentiProssimo.length) azioni += `<span class="note">Assenti nel prossimo turno: ${assentiProssimo.map(a => esc(a.nome)).join(', ')}</span>`;
-  } else if (t.cfg.finale && ultimoCompleto) azioni = `<span class="note"><b>Turni svizzeri conclusi</b> dopo ${n} turni.</span><button class="pri" data-act="vaiFinale">${t.finale ? 'Vai alla fase finale' : 'Crea il tabellone della fase finale'}</button>`;
+  } else if (t.cfg.finale && ultimoCompleto && !t.finale) azioni = `<span class="note"><b>Turni svizzeri conclusi</b> dopo ${n} turni.</span><button class="pri" data-act="genFinale">Genera ${nomeGeneraFinale(t).toLowerCase()}</button>`;
+  else if (t.finale) azioni = `<span class="note"><b>Turni svizzeri conclusi.</b> La fase finale è nei turni ${fasiViste(t).map(f => etichettaFase(f.nome)).join(', ')}.</span>`;
   else azioni = `<span class="note"><b>Torneo concluso</b> dopo ${n} turni. Per giocarne altri aumenta il numero di turni nelle impostazioni.</span>`;
-  if (n) azioni += `<button data-act="annulla" style="margin-left:auto">Annulla ultimo turno</button>`;
+  if (n && !t.finale) azioni += `<button data-act="annulla" style="margin-left:auto">Annulla ultimo turno</button>`;
 
   if (!n) {
     el.innerHTML = `<h2 class="head2" style="margin-top:0">Nessun turno ancora</h2>
@@ -786,7 +851,11 @@ function renderTurni() {
       <div class="row">${azioni}</div>`;
     return;
   }
-  const chips = t.turni.map((r, i) => `<button data-act="vedi" data-n="${i + 1}" aria-pressed="${i + 1 === turnoVisto}" class="${Engine.turnoCompleto(r) ? 'fatto' : 'attesa'}">T${i + 1}</button>`).join('');
+  if (!t.finale) faseVista = null;
+  else if (faseVista !== null && faseVista !== 'tab' && faseVista > fasiViste(t).length) faseVista = fasiViste(t).length;
+  const chips = t.turni.map((r, i) => `<button data-act="vedi" data-n="${i + 1}" aria-pressed="${faseVista === null && i + 1 === turnoVisto}" class="${Engine.turnoCompleto(r) ? 'fatto' : 'attesa'}">T${i + 1}</button>`).join('')
+    + (t.finale ? fasiViste(t).map(f => `<button data-act="fase" data-f="${f.n}" aria-pressed="${faseVista === f.n}" class="${f.completa ? 'fatto' : 'attesa'}" title="${esc(f.nome)}">${etichettaFase(f.nome)}</button>`).join('') + `<button data-act="fase" data-f="tab" aria-pressed="${faseVista === 'tab'}">Tabellone</button>` : '');
+  if (faseVista !== null) { renderFase(el, `<div class="row sp" style="align-items:center"><div class="chips" role="group" aria-label="Turni">${chips}</div></div>`); return; }
   const r = t.turni[turnoVisto - 1];
   const st = Engine.calcola(t, turnoVisto - 1);
   const seed = Engine.seedIndex(t);
@@ -922,7 +991,7 @@ function renderAtleti() {
       <label class="check"><input type="checkbox" id="ciObbl" ${obbl ? 'checked' : ''}> <span>Gioca solo chi ha fatto il check-in</span></label></div>
       ${obbl ? `<p class="note" style="margin:8px 0 0">Quando generi un turno, chi non ha fatto il check-in non viene accoppiato. Se arriva dopo, fa il check-in ed entra dal turno successivo: per i turni saltati prima di arrivare prende ${fmt(t.cfg.pTardivo || 0)} punti, come un iscritto in ritardo (si cambia in Impostazioni).</p>` : ''}</div>`;
   $('listaAtleti').innerHTML = `<div class="row sp"><h2 class="head2" style="margin:0">${t.atleti.length} iscritti</h2><div class="row"><span class="note">${t.atleti.length - senza} con ranking FITeT, ${senza} senza</span><button data-act="aggFitet">Aggiorna punti e società da FITeT</button></div></div>
-    ${boxCi}
+    ${boxIscrizioni(t)}${boxCi}
     <p class="sub">Ordinati per testa di serie. Togli la spunta “Presente” a chi salta il prossimo turno; “Ritirato” lo esclude dagli accoppiamenti successivi.${t.turni.length ? ` Chi si iscrive ora entra dal turno ${t.turni.length + 1} e per i turni saltati riceve ${fmt(t.cfg.pTardivo || 0)} punti (si cambia in Impostazioni).` : ''}</p>
     <div class="scroll"><table class="at stack"><thead><tr><th class="n">#</th><th>Nome</th><th>Società</th><th>Ranking</th>${cats.length ? '<th>Categoria</th>' : ''}<th>Stato</th><th>Presente</th><th>Check-in</th><th></th></tr></thead><tbody>
     ${ordine.map(a => `<tr data-a="${esc(a.id)}"><td class="n"><b>${seed[a.id] + 1}</b></td>
@@ -958,7 +1027,7 @@ function renderImpostazioni() {
     c.accelerati ? `Turni accelerati: nei primi ${c.accelerati} turni la metà alta del ranking parte con un punto virtuale (mezzo punto nella seconda metà dei turni accelerati), così i più forti si incontrano subito tra loro. Il punto vale solo per gli accoppiamenti, non in classifica. Utile con molti iscritti e pochi turni; servono almeno 8 atleti.` : ''].filter(Boolean).join(' ');
   $('cFin').value = String(c.finale || 0); $('cFinBo').value = String(Engine.bestOfFinale(c)); $('cCons').value = c.consolation || ''; $('cTerzo').checked = !!c.terzoPosto;
   ['cFinBo', 'cCons', 'cTerzo'].forEach(id => { $(id).disabled = !c.finale; });
-  $('notaFinale').textContent = c.finale ? `Finiti i ${c.turni} turni svizzeri, nella scheda “Fase finale” crei il tabellone con i primi ${c.finale} della classifica: 1° contro ultimo qualificato, 2° contro penultimo e così via, con 1° e 2° in due metà diverse.${c.consolation === 'non' ? ` La consolation è un secondo tabellone con i classificati dal ${c.finale + 1}° al ${c.finale * 2}° posto.` : c.consolation === 'perdenti' ? ' Nella consolation finisce chi perde il primo incontro del tabellone principale.' : ''}` : 'Dopo i turni svizzeri puoi giocare un tabellone a eliminazione diretta tra i primi classificati, con eventuale consolation.';
+  $('notaFinale').textContent = c.finale ? `Finiti i ${c.turni} turni svizzeri, nella scheda Turni generi il primo turno della fase finale (per esempio ${Engine.nomeGiro(Math.round(Math.log2(c.finale))).toLowerCase()}) con il tabellone con i primi ${c.finale} della classifica: 1° contro ultimo qualificato, 2° contro penultimo e così via, con 1° e 2° in due metà diverse.${c.consolation === 'non' ? ` La consolation è un secondo tabellone con i classificati dal ${c.finale + 1}° al ${c.finale * 2}° posto.` : c.consolation === 'perdenti' ? ' Nella consolation finisce chi perde il primo incontro del tabellone principale.' : ''}` : 'Dopo i turni svizzeri puoi giocare un tabellone a eliminazione diretta tra i primi classificati, con eventuale consolation.';
   renderCategorie();
   let N = t.atleti.filter(a => a.stato !== 'ritirato').length;
   const ga = Engine.giocatoriAttesi(t, checkinDi(t));
@@ -967,33 +1036,54 @@ function renderImpostazioni() {
 }
 
 /* ---------- Fase finale ---------- */
-const conFinale = t => !!(t.cfg.finale || t.finale);
-function renderNav() { document.querySelector('nav [data-tab=finale]').hidden = !conFinale(T()); }
 function svizzeroFinito(t) { return t.turni.length >= t.cfg.turni && Engine.turnoCompleto(t.turni[t.turni.length - 1]); }
-function renderFinale() {
-  const t = T(), el = $('v-finale'), c = t.cfg;
-  if (!t.finale) {
-    const K = c.finale | 0;
-    const cl = Engine.classifica(t).filter(x => t.atleti.find(a => a.id === x.id)?.stato !== 'ritirato');
-    const fatto = t.turni.length && svizzeroFinito(t);
-    const lista = cl.slice(0, K).map((x, i) => `<li>${esc(nomeDi(t, x.id))} <span class="note">${fmt(x.punti)} pt</span></li>`).join('');
-    const cons = c.consolation === 'non' ? cl.slice(K, 2 * K) : [];
-    el.innerHTML = `<h2 class="head2" style="margin-top:0">Fase finale</h2>
-      <p class="sub">${K ? `Tabellone a eliminazione diretta con i primi ${K} della classifica, partite al meglio di ${Engine.bestOfFinale(c)} set${c.terzoPosto ? ', finale per il 3° posto' : ''}${c.consolation === 'non' ? `, consolation per i classificati dal ${K + 1}° al ${2 * K}°` : c.consolation === 'perdenti' ? ', consolation per chi perde il primo incontro' : ''}. Si cambia in Impostazioni.` : 'Scegli in Impostazioni quanti atleti si qualificano.'}</p>
-      ${t.turni.length ? `<div class="grid2"><div class="panel"><b>${fatto ? 'Qualificati' : 'Qualificati se la classifica restasse questa'}</b><ol class="qual">${lista}</ol></div>${cons.length ? `<div class="panel"><b>Consolation</b><ol class="qual" start="${K + 1}">${cons.map(x => `<li>${esc(nomeDi(t, x.id))} <span class="note">${fmt(x.punti)} pt</span></li>`).join('')}</ol></div>` : ''}</div>` : ''}
-      <div class="row" style="margin-top:14px"><button class="pri" data-act="creaFinale" ${K && t.turni.length ? '' : 'disabled'}>Crea il tabellone</button>
-      ${t.turni.length && !fatto ? `<span class="note">I turni svizzeri non sono finiti (${t.turni.length} di ${c.turni}${Engine.turnoCompleto(t.turni[t.turni.length - 1]) ? '' : ', mancano risultati'}): puoi creare il tabellone lo stesso, chiederò conferma.</span>` : ''}</div>`;
+let faseVista = null;   // null = turni svizzeri; numero = fase della fase finale; 'tab' = tabellone completo
+const fasiViste = t => { const f = Engine.fasiFinale(t); return f.slice(0, Math.min(f.length, t.finale?.fasi ?? f.length)); };
+const etichettaFase = nome => ({ 'Sedicesimi di finale': '16°', 'Ottavi di finale': '8°', 'Quarti di finale': 'QF', 'Semifinali': 'SF', 'Finale': 'F' }[nome] || nome.replace('Turno a ', '1/'));
+function nomeGeneraFinale(t) {
+  const K = t.cfg.finale | 0;
+  let P = 1; while (P < K) P *= 2;
+  return Engine.nomeGiro(Math.round(Math.log2(Math.max(2, P))));
+}
+/* Una fase della fase finale, mostrata come un turno aggiuntivo. */
+function renderFase(el, chips) {
+  const t = T(), fasi = fasiViste(t);
+  const azioniFase = (f, ultima) => {
+    let a = '';
+    const tutte = Engine.fasiFinale(t);
+    if (ultima && f.n < tutte.length) a += `<button class="pri" data-act="genFase" ${f.completa ? '' : 'disabled'}>Genera ${tutte[f.n].nome.toLowerCase()}</button>${f.completa ? '' : `<span class="note">Inserisci tutti i risultati per generare ${tutte[f.n].nome.toLowerCase()}.</span>`}`;
+    if (ultima && f.n === tutte.length && f.completa) { const pod = Engine.podioFinale(t); if (pod) a += `<span class="note"><b>Torneo concluso:</b> vince ${esc(nomeDi(t, pod.primo))}.</span>`; }
+    if (ultima) a += `<button data-act="annullaFase" style="margin-left:auto">Annulla ${f.nome.toLowerCase()}</button>`;
+    return a;
+  };
+  if (faseVista === 'tab') {
+    el.innerHTML = `${chips}<h2 class="head2">Tabellone</h2><p class="sub">Clicca una partita per inserire o correggere il risultato: il vincitore passa da solo al turno dopo.</p>
+      ${Comune.tabellone(t, { cliccabile: true, nome: id => nomeDi(t, id) })}`;
     return;
   }
-  const pronte = Engine.partiteFinale(t).filter(x => x.m.a && x.m.b && !x.m.ris);
-  const pod = Engine.podioFinale(t);
-  el.innerHTML = `<div class="row sp"><div><h2 class="head2" style="margin-top:0">${pod ? `Vince ${esc(nomeDi(t, pod.primo))}` : 'Fase finale'}</h2>
-      <p class="sub">Partite al meglio di ${Engine.bestOfFinale(c)} set. Clicca una partita per inserire o correggere il risultato: il vincitore passa da solo al turno dopo. ${pronte.length ? `<b>${pronte.length} ${pronte.length === 1 ? 'partita da giocare' : 'partite da giocare'}</b> (bordo arancione), con i tavoli assegnati man mano che si liberano.` : pod ? 'Tutte le partite sono state giocate.' : ''}</p></div>
-      <div class="row"><button data-act="msgFinale">Copia messaggio</button><button class="del" data-act="annullaFinale">Annulla fase finale</button></div></div>
-    ${Comune.tabellone(t, { cliccabile: true, nome: id => nomeDi(t, id) })}`;
+  const f = fasi[faseVista - 1];
+  const bo = Engine.bestOfFinale(t.cfg), cfg = Engine.cfgFinale(t.cfg);
+  const pronte = f.partite.filter(x => x.m.a && x.m.b);
+  const bye = f.partite.filter(x => (x.m.a === '') !== (x.m.b === ''));
+  const carta = x => {
+    const m = x.m, e = m.ris ? Engine.esito(m, cfg) : null;
+    const gi = (id, lato) => `<div class="pl ${lato} ${e && e.vincitore === lato ? 'w' : ''}"><span class="nm">${id ? esc(nomeDi(t, id)) : '<i>da definire</i>'}</span><small>${e ? (e.wo ? (e.vincitore === lato ? 'vince a forfait' : 'forfait') : `${lato === 'a' ? e.setA : e.setB} set`) : ''}</small></div>`;
+    const pz = e?.parziali ? e.parziali.map(p => p.join('-')).join('  ') : '';
+    return `<article class="m ${m.ris ? 'ok' : ''}" data-m="${esc(m.id)}"><div class="mh"><b>${m.tavolo ? `Tavolo ${m.tavolo}` : m.ris ? 'Giocata' : 'In attesa di tavolo'}</b><span>${esc(x.tab.id === 'p' ? x.giro : `${x.tab.nome} · ${x.giro}`)}</span></div>
+      <div class="tbl">${gi(m.a, 'a')}<i class="net"></i>${gi(m.b, 'b')}</div>
+      ${pz ? `<p class="note" style="margin:6px 0 0">${pz}</p>` : ''}
+      ${boxProposta(t, m)}
+      ${m.a && m.b ? `<div class="row" style="margin-top:8px"><button data-fm="${esc(m.id)}">${m.ris ? 'Modifica risultato' : 'Inserisci risultato'}</button></div>` : ''}</article>`;
+  };
+  const fatte = pronte.filter(x => x.m.ris).length;
+  el.innerHTML = `${chips}<h2 class="head2">${esc(f.nome)}</h2>
+    <p class="sub">Fase finale, al meglio di ${bo} set · ${fatte} di ${pronte.length} risultati inseriti · i tavoli si assegnano man mano che si liberano</p>
+    <div class="grid">${pronte.map(carta).join('')}${bye.map(x => `<div class="byec"><b>Passa il turno</b><span>${esc(nomeDi(t, x.m.a || x.m.b))}${x.tab.id === 'p' ? '' : ` (${esc(x.tab.nome)})`}</span></div>`).join('')}</div>
+    <div class="row" style="margin-top:12px"><button data-act="msgFinale">Copia messaggio del turno</button></div>
+    <div class="bar row">${azioniFase(f, faseVista === fasi.length)}</div>`;
 }
 function messaggioFinale(t) {
-  const righe = Engine.partiteFinale(t).filter(x => x.m.a && x.m.b && !x.m.ris).map(x => `${x.m.tavolo ? `Tavolo ${x.m.tavolo}` : 'In attesa'}: ${nomeDi(t, x.m.a)} – ${nomeDi(t, x.m.b)} (${x.tab.id === 'p' ? '' : x.tab.nome + ', '}${x.giro})`);
+  const righe = Engine.partiteFinale(t).filter(x => x.m.a && x.m.b && !x.m.ris && Engine.visibiliFinale(t).has(x.m.id)).map(x => `${x.m.tavolo ? `Tavolo ${x.m.tavolo}` : 'In attesa'}: ${nomeDi(t, x.m.a)} – ${nomeDi(t, x.m.b)} (${x.tab.id === 'p' ? '' : x.tab.nome + ', '}${x.giro})`);
   return [`🏓 ${t.nome} · Fase finale`, '', ...(righe.length ? righe : ['Nessuna partita da giocare.']), ...(t.online ? ['', `Tabellone in diretta: ${Comune.urlPubblico(t.id)}`] : [])].join('\n');
 }
 function partitaFinale(t, id) { return Engine.partiteFinale(t).find(x => x.m.id === id); }
@@ -1039,7 +1129,7 @@ async function risultatoFinale(id, errore = '', bozza = null) {
 function dopoFinale() {
   const t = T();
   Engine.propagaFinale(t); Engine.tavoliFinale(t);
-  salva(); renderFinale(); renderTesta();
+  salva(); renderTurni(); renderTesta();
 }
 
 /* ---------- Categorie ---------- */
@@ -1073,14 +1163,11 @@ function renderTutto() {
   if (!T()) { S.corrente = Object.keys(S.tornei)[0]; }
   renderTesta();
   aggiornaBadge();
-  renderNav();
-  if (vista === 'finale' && !conFinale(T())) vista = 'turni';
   document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === vista)));
-  for (const v of ['turni', 'classifica', 'finale', 'atleti', 'impostazioni', 'online']) $('v-' + v).hidden = v !== vista;
-  if (vista === 'finale') renderFinale();
+  for (const v of ['turni', 'classifica', 'atleti', 'impostazioni', 'online']) $('v-' + v).hidden = v !== vista;
   if (vista === 'turni') renderTurni();
   if (vista === 'classifica') renderClassifica();
-  if (vista === 'atleti') { renderAtleti(); caricaPresenze(); }
+  if (vista === 'atleti') { renderAtleti(); caricaPresenze(); caricaIscrizioni(); }
   if (vista === 'impostazioni') renderImpostazioni();
   if (vista === 'online') renderOnline();
 }
@@ -1270,17 +1357,37 @@ document.querySelector('nav').addEventListener('click', e => {
 $('v-turni').addEventListener('click', async e => {
   const vt = e.target.closest('[data-vt]');
   if (vt) { vistaTurni = vt.dataset.vt; try { localStorage.setItem('torneo-vista-turni', vistaTurni); } catch (err) {} renderTurni(); return; }
+  const fm = e.target.closest('[data-fm]'); if (fm) { risultatoFinale(fm.dataset.fm); return; }
   const b = e.target.closest('[data-act]'); if (!b) return;
   const t = T(), act = b.dataset.act;
-  if (act === 'vedi') { turnoVisto = +b.dataset.n; renderTurni(); }
-  if (act === 'vaiFinale') { vista = 'finale'; renderTutto(); return; }
+  if (act === 'vedi') { turnoVisto = +b.dataset.n; faseVista = null; renderTurni(); }
+  if (act === 'fase') { faseVista = b.dataset.f === 'tab' ? 'tab' : +b.dataset.f; renderTurni(); return; }
+  if (act === 'genFinale') {
+    const r = Engine.creaFinale(t);
+    if (r.errore) return avvisa('Fase finale non creata', r.errore);
+    t.finale.fasi = 1; Engine.tavoliFinale(t); faseVista = 1;
+    salva(); renderTurni(); renderTesta(); return;
+  }
+  if (act === 'genFase') { t.finale.fasi = fasiViste(t).length + 1; faseVista = t.finale.fasi; Engine.tavoliFinale(t); salva(); renderTurni(); return; }
+  if (act === 'annullaFase') {
+    const f = fasiViste(t)[fasiViste(t).length - 1], conRis = f.partite.filter(x => x.m.ris).length;
+    const ok = await chiedi(`Annullare ${f.nome.toLowerCase()}?`, `<p>${f.n === 1 ? 'La fase finale verrà tolta: potrai rigenerarla dalla classifica.' : `Si torna a ${fasiViste(t)[f.n - 2].nome.toLowerCase()}.`}${conRis ? ` I ${conRis} risultati già inseriti verranno cancellati.` : ''}</p>`, [{ t: 'No' }, { t: 'Annulla', cls: 'pri' }]);
+    if (ok !== 1) return;
+    if (f.n === 1) { delete t.finale; faseVista = null; }
+    else { f.partite.forEach(x => { x.m.ris = null; }); Engine.propagaFinale(t); t.finale.fasi = f.n - 1; faseVista = f.n - 1; }
+    salva(); renderTurni(); renderTesta(); return;
+  }
+  if (act === 'msgFinale') {
+    try { await navigator.clipboard.writeText(messaggioFinale(t)); const v = b.textContent; b.textContent = 'Copiato'; setTimeout(() => { b.textContent = v; }, 1500); }
+    catch (err) { avvisa('Copia non riuscita', messaggioFinale(t)); }
+    return;
+  }
   if (act === 'genera') genera();
   if (act === 'msgTurno') {
     try { await navigator.clipboard.writeText(messaggioTurno(t, turnoVisto)); const v = b.textContent; b.textContent = 'Copiato'; setTimeout(() => { b.textContent = v; }, 1500); }
     catch (err) { avvisa('Copia non riuscita', messaggioTurno(t, turnoVisto)); }
   }
   if (act === 'annulla') {
-    if (t.finale) return avvisa('C\'è la fase finale', 'Il tabellone della fase finale è già stato creato dalla classifica: annullalo prima, nella scheda Fase finale, se vuoi rifare un turno.');
     const k = t.turni.length, conRis = t.turni[k - 1].abbinamenti.filter(m => m.ris).length;
     const ok = await chiedi(`Annullare il turno ${k}?`, `<p>Gli accoppiamenti del turno ${k}${conRis ? ` e i ${conRis} risultati già inseriti` : ''} verranno cancellati. Potrai rigenerarlo subito dopo.</p>`, [{ t: 'Tieni il turno' }, { t: 'Annulla turno', cls: 'pri' }]);
     if (ok === 1) {
@@ -1290,18 +1397,13 @@ $('v-turni').addEventListener('click', async e => {
     }
   }
   if (act === 'approva' || act === 'rifiuta') {
-    const card = b.closest('[data-m]'); const m = t.turni[turnoVisto - 1].abbinamenti.find(x => x.id === card.dataset.m);
-    const p = proposteAperte(t)[m.id]; if (!p) return;
+    const mid = b.closest('[data-m]').dataset.m;
+    if (!proposteAperte(t)[mid]) return;
     if (act === 'approva') {
-      const parz = Array.isArray(p.parziali) && p.parziali.length ? p.parziali : null;
-      const er = parz ? Engine.analizzaParziali(parz, t.cfg.bestOf, t.cfg.puntiSet || 11) : null;
-      const e = Engine.erroreRisultato(p.sa, p.sb, t.cfg.bestOf) || er?.errore || (er && (er.sa !== p.sa || er.sb !== p.sb) ? 'set e punteggi non coincidono' : null);
+      const e = applicaProposta(t, mid);
       if (e) { avvisa('Risultato non valido', `Il risultato proposto non è valido (${e}). Rifiutalo o inseriscilo a mano.`); return; }
-      m.ris = { tipo: 'normale', sa: p.sa, sb: p.sb, ...(parz ? { parziali: parz } : {}) };
-      delete bozze[m.id];
       salva();
-    }
-    eliminaProposta(t, m.id);
+    } else eliminaProposta(t, mid);
     renderTurni(); renderTesta(); aggiornaBadge();
     return;
   }
@@ -1317,31 +1419,6 @@ $('v-turni').addEventListener('change', e => {
   if (e.target.dataset.pz !== undefined) salvaParziali(card); else salvaRisultato(card);
 });
 
-$('v-finale').addEventListener('click', async e => {
-  const fm = e.target.closest('[data-fm]'); if (fm) { risultatoFinale(fm.dataset.fm); return; }
-  const b = e.target.closest('[data-act]'); if (!b) return;
-  const t = T(), act = b.dataset.act;
-  if (act === 'creaFinale') {
-    if (!svizzeroFinito(t)) {
-      const ok = await chiedi('Turni svizzeri non finiti', `<p>Sono stati giocati ${t.turni.length} turni su ${t.cfg.turni}${Engine.turnoCompleto(t.turni[t.turni.length - 1]) ? '' : ' e mancano dei risultati'}. Il tabellone userà la classifica di adesso. Vuoi crearlo lo stesso?</p>`, [{ t: 'Annulla' }, { t: 'Crea il tabellone', cls: 'pri' }]);
-      if (ok !== 1) return;
-    }
-    const r = Engine.creaFinale(t);
-    if (r.errore) return avvisa('Tabellone non creato', r.errore);
-    Engine.tavoliFinale(t);
-    salva(); renderFinale(); renderTesta();
-  }
-  if (act === 'annullaFinale') {
-    const n = Engine.partiteFinale(t).filter(x => x.m.ris).length;
-    const ok = await chiedi('Annullare la fase finale?', `<p>Il tabellone${n ? ` e i ${n} risultati già inseriti` : ''} verranno cancellati. Potrai ricrearlo dalla classifica.</p>`, [{ t: 'Tieni il tabellone' }, { t: 'Annulla fase finale', cls: 'pri' }]);
-    if (ok !== 1) return;
-    delete t.finale; salva(); renderTutto();
-  }
-  if (act === 'msgFinale') {
-    try { await navigator.clipboard.writeText(messaggioFinale(t)); const v = b.textContent; b.textContent = 'Copiato'; setTimeout(() => { b.textContent = v; }, 1500); }
-    catch (err) { avvisa('Copia non riuscita', messaggioFinale(t)); }
-  }
-});
 $('v-classifica').addEventListener('change', e => {
   if (e.target.id === 'selFino') { $('v-classifica').dataset.fino = e.target.value; renderClassifica(); }
   if (e.target.id === 'selCat') { $('v-classifica').dataset.cat = e.target.value; renderClassifica(); }
@@ -1401,6 +1478,13 @@ $('listaAtleti').addEventListener('change', e => {
   T().cfg.checkinObbligatorio = e.target.checked; salva(); renderAtleti();
 }, true);
 $('listaAtleti').addEventListener('click', async e => {
+  const bi = e.target.closest('[data-act=iscrSi],[data-act=iscrNo],[data-act=iscrTutte]');
+  if (bi) {
+    const t = T(); bi.disabled = true;
+    if (bi.dataset.act === 'iscrTutte') for (const r of [...(iscrizioni[t.id] || [])]) await gestisciIscrizione(t, r.id, true);
+    else await gestisciIscrizione(t, bi.closest('[data-iscr]').dataset.iscr, bi.dataset.act === 'iscrSi');
+    salva(); renderAtleti(); renderTesta(); aggiornaBadgeAtleti(); return;
+  }
   const bc = e.target.closest('[data-act=ci]');
   if (bc) { bc.disabled = true; await checkinManuale(T(), bc.closest('[data-a]').dataset.a); return; }
   if (e.target.closest('[data-act=aggFitet]')) {
@@ -1448,7 +1532,7 @@ $('v-impostazioni').addEventListener('change', e => {
   if (id === 'cOra') c.oraInizio = e.target.value;
   if (id === 'cSoc') c.evitaSocieta = +e.target.value;
   if (id === 'cAcc') c.accelerati = +e.target.value;
-  if (id === 'cFin') { c.finale = +e.target.value; renderNav(); }
+  if (id === 'cFin') c.finale = +e.target.value;
   if (id === 'cFinBo') c.finaleBestOf = +e.target.value;
   if (id === 'cCons') c.consolation = e.target.value;
   if (id === 'cTerzo') c.terzoPosto = e.target.checked;
@@ -1587,6 +1671,10 @@ function renderOnline() {
         <div class="row"><button id="btnCopiaLink">Copia link</button><button id="btnStampaQR">Stampa QR da appendere</button><button id="btnSchermo">Apri lo schermo in sala</button></div>
         <p class="note">Lo <b>schermo in sala</b> è una pagina da aprire sul computer collegato a un televisore o a un proiettore: mostra a rotazione tavoli del turno, classifica e QR, e si aggiorna da sola.</p>
         <p class="note">Il QR è uguale per tutti: apre turni, classifica e giocatori. Nella scheda “Profilo” ogni atleta sceglie il suo nome e, con il codice personale che gli comunichi tu, crea o modifica nickname, avatar e motto.</p></div>
+      </div>
+      <div style="margin-top:16px;display:grid;gap:10px">
+        <label class="check"><input type="checkbox" id="oIscr" ${t.cfg.iscrizioniAperte ? 'checked' : ''}> <span><b>Iscrizioni dal link</b>: chi apre la pagina pubblica può chiedere di iscriversi (cercandosi nella classifica FITeT); le richieste arrivano nella scheda Atleti e le confermi tu.</span></label>
+        <label class="check"><input type="checkbox" id="oArb" ${t.cfg.arbitri ? 'checked' : ''}> <span><b>Arbitri di tavolo</b>: ogni giocatore, con il suo codice, può inserire il risultato di qualunque partita in corso (per esempio chi riposa o ha appena giocato) e il risultato vale subito, senza la tua approvazione. Serve che questa pagina resti aperta su un dispositivo: è lei che registra i risultati.</span></label>
       </div>` : ''}
     </div>
     ${t.online ? `<h3 style="font-size:24px;margin:20px 0 8px">Codici personali</h3>
@@ -1597,6 +1685,8 @@ function renderOnline() {
       </tbody></table></div>` : ''}`}`;
   $('btnLogout').addEventListener('click', () => sb.auth.signOut());
   if (t.esempio) return;
+  $('oIscr')?.addEventListener('change', e => { t.cfg.iscrizioniAperte = e.target.checked; salva(); });
+  $('oArb')?.addEventListener('change', e => { t.cfg.arbitri = e.target.checked; salva(); if (e.target.checked) dopoProposte(); });
   $('oOnline').addEventListener('change', async e => {
     t.online = e.target.checked;
     if (t.online) { salva(); }

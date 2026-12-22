@@ -56,17 +56,17 @@ const fs = require('fs');
   await p.selectOption('#selCat', t.categorie[1].id); await p.waitForTimeout(150);
   console.log('classifica Under:', await p.textContent('#v-classifica h2'), '| righe', await p.$$eval('#tabClassifica tbody tr', r => r.length), '| premiati', await p.$$eval('#tabClassifica tr.premio', r => r.length));
   await p.screenshot({ path: '/tmp/ft/b2-classifica.png' });
-  // Fase finale
-  await p.click('nav [data-tab=turni]'); await p.click('[data-act=vaiFinale]'); await p.waitForTimeout(150);
-  console.log('qualificati:', await p.$$eval('.qual li', l => l.length));
-  await p.click('[data-act=creaFinale]'); await p.waitForTimeout(200);
+  // Fase finale come turni aggiuntivi
+  await p.click('nav [data-tab=turni]'); await p.waitForTimeout(100);
+  console.log('bottone fase finale:', await p.textContent('[data-act=genFinale]'));
+  await p.click('[data-act=genFinale]'); await p.waitForTimeout(200);
   let giro = 0;
-  while (giro++ < 20) {
-    const pronte = await p.$$eval('button.tbM.pronta', b => b.map(x => x.dataset.fm));
-    if (!pronte.length) break;
-    for (const id of pronte) {
-      await p.click(`[data-fm="${id}"]`); await p.waitForTimeout(80);
-      if (giro === 1 && id === pronte[0]) { // prima partita: un errore, poi i parziali
+  while (giro++ < 10) {
+    console.log('fase', giro, (await p.textContent('#v-turni h2')).trim(), '| chips', await p.$$eval('#v-turni .chips button', b => b.map(x => x.textContent).join(' ')));
+    const ids = await p.$$eval('#v-turni [data-fm]', b => b.filter(x => x.textContent.startsWith('Inserisci')).map(x => x.dataset.fm));
+    for (const id of ids) {
+      await p.click(`#v-turni [data-fm="${id}"]`); await p.waitForTimeout(80);
+      if (giro === 1 && id === ids[0]) { // prima partita: un errore, poi i parziali
         await p.fill('#fPa0', '11'); await p.fill('#fPb0', '9'); await p.click('#dlgA button.pri'); await p.waitForTimeout(80);
         console.log('errore dialogo:', await p.textContent('#dlgB .err'));
         for (const [i, a, bb] of [[1, 11, 7], [2, 11, 5]]) { await p.fill('#fPa' + i, String(a)); await p.fill('#fPb' + i, String(bb)); }
@@ -74,16 +74,18 @@ const fs = require('fs');
       await p.click('#dlgA button.pri'); await p.waitForTimeout(80);
     }
     if (giro === 1) await p.screenshot({ path: '/tmp/ft/b2-finale1.png', fullPage: true });
+    if (!(await p.$('[data-act=genFase]'))) break;
+    await p.click('[data-act=genFase]'); await p.waitForTimeout(150);
   }
-  console.log('titolo finale:', await p.textContent('#v-finale h2'), '|', (await p.textContent('.tbPod')).trim());
+  console.log('fine:', (await p.textContent('#v-turni .bar')).replace(/\s+/g, ' ').trim());
+  await p.click('[data-act=fase][data-f=tab]'); await p.waitForTimeout(100);
+  console.log('podio:', (await p.textContent('.tbPod')).trim());
   await p.screenshot({ path: '/tmp/ft/b2-finale.png', fullPage: true });
   t = await S();
   console.log('consolation:', JSON.stringify(t.finale.tabelloni[1].giri.map(g => g.map(m => [m.a && socDi(m.a), m.b && socDi(m.b), !!m.ris]))));
-  await p.click('[data-act=msgFinale]'); await p.waitForTimeout(100);
+  await p.click('[data-act=fase][data-f="3"]'); await p.waitForTimeout(100); await p.click('[data-act=msgFinale]'); await p.waitForTimeout(100);
   console.log('messaggio finale:', JSON.stringify(await p.evaluate(() => navigator.clipboard.readText())));
-  // Annulla turno bloccato dalla finale
-  await p.click('nav [data-tab=turni]'); await p.click('[data-act=annulla]'); await p.waitForTimeout(80);
-  console.log('annulla bloccato:', await p.textContent('#dlgT')); await p.click('#dlgA button');
+  console.log('annulla svizzero nascosto:', !(await p.$('[data-act=annulla]')));
   fs.writeFileSync('/tmp/ft/b2-torneo.json', JSON.stringify(await S()));
   // Online: pagina pubblica e schermo in sala
   await p.click('nav [data-tab=online]'); await p.fill('#lEmail', 'org@example.com'); await p.fill('#lPass', 'password123'); await p.click('#fLogin button[type=submit]'); await p.waitForTimeout(400);
@@ -91,11 +93,17 @@ const fs = require('fs');
   const tid = (await S()).id;
   const q = await ctx.newPage(); q.on('pageerror', e => errs.push('pub: ' + e.message));
   await q.goto(`http://127.0.0.1:8765/index.html?t=${tid}#classifica`); await q.waitForTimeout(600);
-  console.log('pub nav finale:', await q.isVisible('#navFinale'), '| chips categorie:', await q.$$eval('[data-cat]', a => a.map(x => x.textContent)));
+  console.log('pub chips categorie:', await q.$$eval('[data-cat]', a => a.map(x => x.textContent)));
   await q.click('[data-cat]:nth-child(3)'); await q.waitForTimeout(150);
   console.log('pub categoria:', await q.textContent('#app h2'), '| righe', await q.$$eval('#app tbody tr', r => r.length), '| trofei', await q.$$eval('#app tbody td.pos', r => r.filter(x => x.textContent.includes('🏆')).length));
-  await q.goto(`http://127.0.0.1:8765/index.html?t=${tid}#finale`); await q.waitForTimeout(500);
-  console.log('pub finale:', (await q.textContent('#app')).replace(/\s+/g, ' ').slice(0, 160));
+  await q.goto(`http://127.0.0.1:8765/index.html?t=${tid}#turno`); await q.waitForTimeout(500);
+  console.log('pub turno:', (await q.textContent('#app')).replace(/\s+/g, ' ').slice(0, 200));
+  await q.click('.chips a:last-child'); await q.waitForTimeout(150);
+  await q.goto(`http://127.0.0.1:8765/index.html?t=${tid}#giocatori`); await q.waitForTimeout(300);
+  await q.click('a.card'); await q.waitForTimeout(200);
+  console.log('scheda giocatore:', (await q.textContent('#app')).replace(/\s+/g, ' ').slice(0, 260));
+  await q.screenshot({ path: '/tmp/ft/b3-scheda.png', fullPage: true });
+  await q.goto(`http://127.0.0.1:8765/index.html?t=${tid}#turno`); await q.waitForTimeout(300); await q.click('.chips a:last-child'); await q.waitForTimeout(150);
   await q.setViewportSize({ width: 390, height: 900 }); await q.screenshot({ path: '/tmp/ft/b2-pub-finale.png', fullPage: true });
   const sc = await ctx.newPage(); sc.on('pageerror', e => errs.push('schermo: ' + e.message));
   await sc.setViewportSize({ width: 1600, height: 900 });

@@ -804,14 +804,39 @@ const Engine = (() => {
     }
     return out;
   }
+  /* Le fasi della fase finale, come turni aggiuntivi: fase s = giro s del tabellone principale,
+     più il giro corrispondente della consolation (quella dei perdenti parte una fase dopo) e,
+     nell'ultima fase, la finale per il 3° posto. */
+  function fasiFinale(T) {
+    const F = T.finale; if (!F) return [];
+    const P = F.tabelloni[0], out = [];
+    for (let s = 0; s < P.giri.length; s++) {
+      const partite = [];
+      const ultimo = s === P.giri.length - 1;
+      for (const tab of F.tabelloni) {
+        const k = s - (tab.perdenti ? 1 : 0) - (tab.id !== 'p' && !tab.perdenti ? P.giri.length - tab.giri.length : 0);
+        const g = tab.giri[k]; if (!g) continue;
+        if (tab.id === 'p' && ultimo && F.terzo) partite.push({ m: F.terzo, tab, giro: 'Finale 3° posto' });
+        for (const m of g) partite.push({ m, tab, giro: nomeGiro(tab.giri.length - k) });
+      }
+      const vere = partite.filter(x => x.m.a !== '' && x.m.b !== '');
+      out.push({ n: s + 1, nome: nomeGiro(P.giri.length - s), partite, completa: vere.every(x => x.m.a && x.m.b && x.m.ris) });
+    }
+    return out;
+  }
+  /* Id delle partite delle fasi già generate (T.finale.fasi; senza il campo, tutte). */
+  function visibiliFinale(T) {
+    const f = fasiFinale(T), n = T.finale?.fasi ?? f.length;
+    return new Set(f.slice(0, n).flatMap(x => x.partite.map(p => p.m.id)));
+  }
   function nomeGiro(rest) {
     return rest === 1 ? 'Finale' : rest === 2 ? 'Semifinali' : rest === 3 ? 'Quarti di finale' : rest === 4 ? 'Ottavi di finale' : rest === 5 ? 'Sedicesimi di finale' : `Turno a ${2 ** rest}`;
   }
   /* Assegna i tavoli liberi alle partite pronte (entrambi i giocatori noti e risultato mancante). */
   function tavoliFinale(T) {
     const tav = Math.max(1, T.cfg.tavoli | 0);
-    const tutte = partiteFinale(T).map(x => x.m);
-    const pronta = m => m.a && m.b && !m.ris;
+    const tutte = partiteFinale(T).map(x => x.m), vis = visibiliFinale(T);
+    const pronta = m => m.a && m.b && !m.ris && vis.has(m.id);
     for (const m of tutte) if (!pronta(m) && !m.ris) delete m.tavolo;
     const occupati = new Set(tutte.filter(m => pronta(m) && m.tavolo).map(m => m.tavolo));
     for (const m of tutte) if (pronta(m) && !m.tavolo) {
@@ -833,6 +858,6 @@ const Engine = (() => {
   function turnoCompleto(t) { return t.abbinamenti.every(m => m.ris); }
 
   return { setPerVincere, ammettePareggio, maxWeightMatching, erroreSet, analizzaParziali, SPAREGGI, SIGLE, cfgDefault, seedOrder, seedIndex, erroreRisultato, esito, calcola, classifica, accoppia, turnoCompleto, haRanking, orari, giocatoriAttesi,
-    creaFinale, propagaFinale, partiteFinale, tavoliFinale, podioFinale, vincitore, perdente, bestOfFinale, cfgFinale, nomeGiro };
+    creaFinale, propagaFinale, partiteFinale, tavoliFinale, podioFinale, vincitore, perdente, bestOfFinale, cfgFinale, nomeGiro, fasiFinale, visibiliFinale };
 })();
 if (typeof module !== 'undefined') module.exports = Engine;
