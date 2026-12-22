@@ -2,8 +2,9 @@
 
 Gestione di tornei di tennistavolo a sistema svizzero (accoppiamenti in stile olandese FIDE, nessuno scontro ripetuto) con una pagina pubblica per i partecipanti.
 
-- **`admin.html`**: pagina dell'organizzatore. Atleti con ricerca nella classifica FITeT, turni con vista a griglia o a lista, risultati con i punteggi dei set (anche pareggi con un numero pari di set), approvazione dei risultati proposti dai giocatori, classifica a tabella o "Andamento" turno per turno, regole e spareggi, logo del torneo, pubblicazione online, codici personali e QR. I tornei sono salvati nell'account e si aprono da più dispositivi.
-- **`index.html`**: pagina pubblica. Turno in corso, classifica (anche "Andamento") e giocatori in diretta; ogni atleta, con il proprio codice, sceglie nickname, avatar e motto e può proporre il risultato della sua partita.
+- **`admin.html`**: pagina dell'organizzatore. Atleti con ricerca nella classifica FITeT, turni con vista a griglia o a lista, risultati con i punteggi dei set (anche pareggi con un numero pari di set), approvazione dei risultati proposti dai giocatori, classifica a tabella o "Andamento" turno per turno, categorie con premiati, fase finale a eliminazione diretta (con consolation e finale per il 3° posto), regole e spareggi, logo del torneo, pubblicazione online, codici personali e QR. I tornei sono salvati nell'account e si aprono da più dispositivi.
+- **`index.html`**: pagina pubblica. Turno in corso, classifica (anche "Andamento" e per categoria), tabellone della fase finale, giocatori e orari previsti in diretta; ogni atleta, con il proprio codice, fa il check-in, sceglie nickname, avatar e motto e può proporre il risultato della sua partita.
+- **`schermo.html`**: schermo in sala per un televisore o un proiettore. Mostra a rotazione tavoli del turno (o partite e tabellone della fase finale), classifica e QR, e si aggiorna da solo.
 
 ## Messa in funzione (una volta sola)
 
@@ -15,11 +16,18 @@ Gestione di tornei di tennistavolo a sistema svizzero (accoppiamenti in stile ol
 
 ## Durante il torneo
 
-1. Crea il torneo (o importa un JSON esportato), imposta in **Impostazioni** turni, tavoli, formato delle partite (anche 2, 4 o 6 set con pareggio possibile), punteggi, spareggi ed eventualmente il logo. Iscrivi gli atleti cercandoli nella classifica FITeT o a mano.
-2. Scheda **Online**: spunta *Pubblica online*, premi *Genera codici* e comunica a ogni atleta il suo codice (*Copia messaggio*, *Copia elenco codici* o, facoltativo, *Stampa foglietti*). Appendi il QR unico con *Stampa QR da appendere*: prima del primo turno i giocatori vedono una pagina d'attesa da cui creare il profilo.
-3. Scheda **Turni**: genera il turno e inserisci i risultati. Con i punteggi dei set il risultato si compila da solo. La vista *Lista* (una riga per partita) è comoda per inserire tutto da tastiera. Da qui in poi ogni modifica viene pubblicata da sola in pochi secondi.
-4. I giocatori entrati col proprio codice possono proporre il risultato della loro partita del turno in corso. La proposta compare nella scheda **Turni** (con un contatore sulla scheda) e diventa ufficiale solo quando l'organizzatore preme *Approva*.
-5. Per rifare un turno, o ripartire dal primo, usa *Annulla ultimo turno* (anche più volte).
+1. Crea il torneo (o importa un JSON esportato), imposta in **Impostazioni** turni, tavoli, formato delle partite (anche 2, 4 o 6 set con pareggio possibile), orari (ora di inizio, minuti per partita e pausa: la pagina calcola l'orario previsto di ogni turno), punteggi, spareggi ed eventualmente il logo. Iscrivi gli atleti cercandoli nella classifica FITeT o a mano.
+   - *Evita la stessa società*: nei primi turni scelti gli accoppiamenti evitano i compagni di società, se possono farlo senza mettere di fronte giocatori con punteggi diversi.
+   - *Turni accelerati*: nei primi turni la metà alta del ranking riceve un punto virtuale (mezzo nella seconda metà dei turni accelerati) che vale solo per accoppiare, così i più forti si incontrano subito tra loro (sistema Baku FIDE, da 8 atleti in su).
+   - *Categorie e premi*: crei le categorie con una fascia di punti FITeT o di anno di nascita e il numero di premiati; il tasto *Assegna gli atleti secondo le fasce* le compila, e nella scheda Atleti puoi cambiare la categoria di ognuno. La classifica di categoria si ricava da quella assoluta.
+   - *Fase finale*: quanti si qualificano (2, 4, 8, 16 o 32), al meglio di quanti set, consolation (per chi non si qualifica oppure per chi perde il primo incontro) e finale per il 3° posto.
+2. Scheda **Online**: spunta *Pubblica online*, premi *Genera codici* e comunica a ogni atleta il suo codice (*Copia messaggio*, *Copia elenco codici* o, facoltativo, *Stampa foglietti*). Appendi il QR unico con *Stampa QR da appendere*: prima del primo turno i giocatori vedono una pagina d'attesa da cui creare il profilo e fare il **check-in**. Con *Apri lo schermo in sala* apri la pagina per il televisore.
+3. Scheda **Atleti**: vedi chi ha fatto il check-in e, prima del primo turno, con un tasto segni assenti quelli che non sono arrivati. Chi fa il check-in dopo torna presente da solo.
+4. Scheda **Turni**: genera il turno e inserisci i risultati. Con i punteggi dei set il risultato si compila da solo. La vista *Lista* (una riga per partita) è comoda per inserire tutto da tastiera. *Copia messaggio del turno* prepara il testo con i tavoli da incollare nel gruppo WhatsApp. Da qui in poi ogni modifica viene pubblicata da sola in pochi secondi.
+5. Chi si iscrive a torneo iniziato entra dal turno successivo; per i turni saltati riceve i punti indicati in Impostazioni (*Punti per turno saltato da chi si iscrive in ritardo*, per esempio 0 o mezzo punto).
+6. I giocatori entrati col proprio codice possono proporre il risultato della loro partita del turno in corso. La proposta compare nella scheda **Turni** (con un contatore sulla scheda) e diventa ufficiale solo quando l'organizzatore preme *Approva*.
+7. Per rifare un turno, o ripartire dal primo, usa *Annulla ultimo turno* (anche più volte).
+8. Con la fase finale attiva, finiti i turni svizzeri, nella scheda **Fase finale** premi *Crea il tabellone*: 1° contro ultimo qualificato, con 1° e 2° in due metà diverse; se i qualificati non sono una potenza di 2 i primi passano il turno senza giocare. Clicca una partita per inserire il risultato: il vincitore avanza da solo e i tavoli vengono assegnati man mano che si liberano. *Copia messaggio* prepara l'elenco delle partite da giocare.
 
 ## Più dispositivi
 
@@ -31,7 +39,7 @@ Nota sul piano gratuito di Supabase: un progetto senza alcun accesso per una set
 
 ## Privacy
 
-Sulla pagina pubblica compaiono nome, società, punti FITeT e risultati; non vengono pubblicate date di nascita né codici. Le date di nascita e i codici stanno solo nel browser dell'organizzatore e nella tabella privata `archivio`. Gli avatar sono emoji o illustrazioni, senza foto, quindi vanno bene anche per i minorenni. L'organizzatore può cancellare nickname e motto non appropriati dalla scheda *Online*.
+Sulla pagina pubblica compaiono nome, società, punti FITeT e risultati; non vengono pubblicati anni di nascita né codici. L'anno di nascita (preso dalla classifica FITeT, serve per le categorie per età) e i codici stanno solo nel browser dell'organizzatore e nella tabella privata `archivio`. Gli avatar sono emoji o illustrazioni, senza foto, quindi vanno bene anche per i minorenni. L'organizzatore può cancellare nickname e motto non appropriati dalla scheda *Online*.
 
 ## Classifica FITeT
 
@@ -56,6 +64,8 @@ Test dell'interfaccia (Playwright, con un finto Supabase): servi la cartella con
 | `ui-pari.js` | Pareggi con numero pari di set |
 | `ui-lista.js` | Vista Lista dei turni e inserimento da tastiera |
 | `ui-andamento.js` | Classifica "Andamento" e logo |
+| `ui-giornata.js` | Orari, check-in, assenti, messaggio del turno, iscrizioni tardive, schermo in sala |
+| `ui-blocco2.js` | Categorie, stessa società, fase finale con consolation e 3° posto, pagina pubblica e schermo |
 | `ui-print.js` | Stampe |
 
 ## Sviluppo
@@ -68,7 +78,8 @@ Test dell'interfaccia (Playwright, con un finto Supabase): servi la cartella con
 | `tools/scarica-fitet.py` | Scarica la classifica regionale dal portale FITeT e aggiorna `dati/fitet/` e `js/fitet.js`. |
 | `tools/genera-avatar.mjs` | Rigenera gli avatar illustrati in `img/avatar/` (serve `npm i @dicebear/core@9 @dicebear/collection@9`). |
 | `img/avatar/` | Avatar illustrati in SVG, con licenze e crediti in `CREDITI.md`. |
-| `supabase/schema.sql` | Tabelle (`tornei`, `profili`, `codici`, `proposte`, `archivio`), regole di accesso (RLS) e funzioni `verifica_codice` / `salva_profilo` / `proponi_risultato`. |
+| `supabase/schema.sql` | Tabelle (`tornei`, `profili`, `codici`, `proposte`, `archivio`, `presenze`), regole di accesso (RLS) e funzioni `verifica_codice` / `salva_profilo` / `proponi_risultato` / `conferma_presenza`. |
 | `supabase/archivio.sql` | Solo la tabella privata dei tornei per più dispositivi (già inclusa in `schema.sql`). |
+| `supabase/presenze.sql` | Solo la tabella e la funzione del check-in (già incluse in `schema.sql`). |
 | `test/` | Test del motore e dell'interfaccia (vedi sopra). |
 | `versione-claude/torneo.html` | Una prima versione a pagina singola usata dentro Claude, senza parte online. Non contiene le funzioni aggiunte dopo il 20/12/2026. |

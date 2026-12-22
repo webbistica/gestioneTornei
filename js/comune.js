@@ -47,8 +47,10 @@ const Comune = (() => {
   function pubblico(T) {
     return {
       id: T.id, nome: T.nome, data: T.data, cfg: T.cfg,
-      atleti: T.atleti.map(a => ({ id: a.id, nome: a.nome, societa: a.societa || '', ranking: a.ranking ?? null, stato: a.stato, ...(a.assente ? { assente: true } : {}) })),
-      turni: T.turni, aggiornato: T.aggiornato || Date.now(),
+      atleti: T.atleti.map(a => ({ id: a.id, nome: a.nome, societa: a.societa || '', ranking: a.ranking ?? null, stato: a.stato, ...(a.assente ? { assente: true } : {}), ...(a.daTurno > 1 ? { daTurno: a.daTurno } : {}), ...(a.cat ? { cat: a.cat } : {}) })),
+      turni: T.turni,
+      ...(T.categorie && T.categorie.length ? { categorie: T.categorie.map(c => ({ id: c.id, nome: c.nome, premi: c.premi ?? 3 })) } : {}),
+      ...(T.finale ? { finale: T.finale } : {}), aggiornato: T.aggiornato || Date.now(),
       ...(T.logo ? { logo: T.logo } : {}),
     };
   }
@@ -130,6 +132,7 @@ const Comune = (() => {
       if (!s) return '';
       if (s.tipo === 'bye') return 'bye';
       if (s.tipo === 'assente') return 'assente';
+      if (s.tipo === 'tardivo') return 'non ancora iscritto';
       if (s.tipo === 'attesa') return `contro ${nome(s.avv)}, in corso`;
       const t = { V: 'vinta', P: 'persa', N: 'pari', wo2: 'forfait doppio' }[s.tipo] || '';
       return `${t} ${s.wo ? 'a forfait' : s.set} contro ${nome(s.avv)}`;
@@ -180,7 +183,51 @@ const Comune = (() => {
 .av.img{overflow:hidden;padding:0}.av.img img{width:100%;height:100%;display:block}
 .vist{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}.vist button{border:0;border-radius:0;min-height:40px}.vist button[aria-pressed=true]{background:var(--acc);color:#1b0b00}`;
 
-  if (typeof document !== 'undefined') document.head.insertAdjacentHTML('beforeend', `<style>${CSS_ANDAMENTO}</style>`);
+  /* Tabellone della fase finale (sola lettura; con `cliccabile` ogni partita pronta o giocata ha data-fm). */
+  function tabellone(T, opz = {}) {
+    const F = T.finale; if (!F) return '';
+    const nome = opz.nome || (id => (T.atleti.find(a => a.id === id) || {}).nome || '—');
+    const cfg = Engine.cfgFinale(T.cfg);
+    const riga = (m, lato, e) => {
+      const id = m[lato];
+      const testo = id === '' ? '<i>bye</i>' : id === null || id === undefined ? '<i>da definire</i>' : esc(nome(id));
+      const w = e && e.vincitore === lato;
+      const set = e ? (e.wo ? (w ? 'W' : 'F') : (lato === 'a' ? e.setA : e.setB)) : '';
+      return `<div class="tbR ${w ? 'w' : ''} ${id ? '' : 'vuoto'}"><span>${testo}</span><b>${set}</b></div>`;
+    };
+    const box = m => {
+      const e = m.a && m.b && m.ris ? Engine.esito(m, cfg) : null;
+      const pronta = m.a && m.b && !m.ris;
+      if (m.a === '' || m.b === '') { if (!m.a && !m.b) return `<div class="tbM nulla"></div>`; }
+      const click = opz.cliccabile && m.a && m.b;
+      const pz = e && e.parziali ? e.parziali.map(s => `${s[0]}-${s[1]}`).join(' ') : '';
+      return `<${click ? 'button type="button"' : 'div'} class="tbM ${pronta ? 'pronta' : ''} ${e ? 'fatta' : ''}" ${click ? `data-fm="${esc(m.id)}" aria-label="${esc(`${nome(m.a)} contro ${nome(m.b)}: ${e ? 'modifica risultato' : 'inserisci risultato'}`)}"` : ''}>
+        ${pronta && m.tavolo ? `<small class="tbT">Tavolo ${m.tavolo}</small>` : pronta ? '<small class="tbT">in attesa di tavolo</small>' : ''}
+        ${riga(m, 'a', e)}${riga(m, 'b', e)}${pz ? `<small class="tbP">${pz}</small>` : ''}</${click ? 'button' : 'div'}>`;
+    };
+    const pod = Engine.podioFinale(T);
+    return F.tabelloni.map(tab => {
+      const cols = tab.giri.map((g, k) => `<div class="tbC"><h4>${Engine.nomeGiro(tab.giri.length - k)}</h4><div class="tbL">${g.map(box).join('')}</div></div>`).join('');
+      const terzo = tab.id === 'p' && F.terzo ? `<div class="tbC tb3"><h4>Finale 3° posto</h4><div class="tbL">${box(F.terzo)}</div></div>` : '';
+      const fin = tab.giri[tab.giri.length - 1][0], vince = Engine.vincitore(fin, T.cfg);
+      return `<section class="tbS"><h3>${esc(tab.nome)}${vince ? ` · vince ${esc(nome(vince))}` : ''}</h3>
+        ${tab.id === 'p' && pod ? `<p class="tbPod">🥇 ${esc(nome(pod.primo))} &nbsp; 🥈 ${esc(nome(pod.secondo))}${pod.terzi.length ? ` &nbsp; 🥉 ${pod.terzi.map(x => esc(nome(x))).join(', ')}` : ''}</p>` : ''}
+        <div class="tbW"><div class="tbG">${cols}${terzo}</div></div></section>`;
+    }).join('');
+  }
+  const CSS_TAB = `.tbS{margin:18px 0 26px}.tbS h3{font-size:24px;margin:0 0 8px}.tbPod{font-weight:600;margin:0 0 10px}
+.tbW{overflow-x:auto;padding-bottom:6px}.tbG{display:flex;gap:18px;align-items:stretch;min-width:max-content}
+.tbC{display:flex;flex-direction:column;width:220px}.tbC h4{margin:0 0 8px;font:600 13px/1.2 Inter,system-ui,sans-serif;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
+.tbL{display:flex;flex-direction:column;justify-content:space-around;flex:1;gap:10px}
+.tbM{display:block;width:100%;text-align:left;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font:inherit;color:inherit;min-height:0;font-weight:400}
+button.tbM{cursor:pointer}button.tbM:hover{border-color:var(--acc)}
+.tbM.pronta{border-color:var(--acc);border-width:2px}.tbM.nulla{visibility:hidden;min-height:58px}
+.tbR{display:flex;justify-content:space-between;gap:8px;font-size:14px;line-height:1.5}.tbR span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tbR.w{font-weight:700}.tbR.vuoto{color:var(--mut)}.tbR b{min-width:1ch;text-align:right}
+.tbT,.tbP{display:block;font-size:11px;color:var(--mut)}.tbT{color:var(--accInk);font-weight:600}
+.tb3{justify-content:flex-end}.tb3 .tbL{flex:0}
+@media (max-width:600px){.tbC{width:170px}.tbG{gap:10px}}`;
+  if (typeof document !== 'undefined') document.head.insertAdjacentHTML('beforeend', `<style>${CSS_ANDAMENTO}${CSS_TAB}</style>`);
 
-  return { andamento, logoValido, preparaLogo, esc, fmt, GRUPPI, GRUPPI_IMG, AVATAR_IMG, CREDITI_IMG, EMOJI, COLORI, avatar, pubblico, client, nuovoCodice, urlPubblico, qrSvg };
+  return { andamento, logoValido, preparaLogo, esc, fmt, GRUPPI, GRUPPI_IMG, AVATAR_IMG, CREDITI_IMG, EMOJI, COLORI, avatar, pubblico, client, nuovoCodice, urlPubblico, qrSvg, tabellone };
 })();

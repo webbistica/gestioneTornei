@@ -100,6 +100,12 @@ tr.mio{background:light-dark(#fff1e8,#3a1d0c)}
 .rs{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .rs select{width:70px}
 .ok{color:var(--ok);font-size:14px;margin:0}
+.ci{border-left:4px solid var(--acc)}
+.ci.ok2{border-left-color:var(--ok)}
+.prog{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0}
+.prog span{border:1px solid var(--line);border-radius:999px;padding:4px 10px;font-size:14px;color:var(--mut)}
+.prog span.fatto{opacity:.6}
+.prog span.pross{border-color:var(--acc);color:var(--ink)}
 .empty{padding:30px;text-align:center;border:2px dashed var(--line);border-radius:14px;color:var(--mut)}
 .live{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:#d3e2f7}
 .live::before{content:"";width:8px;height:8px;border-radius:50%;background:#4cc488}
@@ -117,6 +123,7 @@ tr.mio{background:light-dark(#fff1e8,#3a1d0c)}
     <nav id="nav" hidden>
       <a href="#turno">Turno</a>
       <a href="#classifica">Classifica</a>
+      <a href="#finale" id="navFinale" hidden>Fase finale</a>
       <a href="#giocatori">Giocatori</a>
       <a href="#profilo">Profilo</a>
     </nav>
@@ -136,7 +143,7 @@ const $ = id => document.getElementById(id);
 const par = new URLSearchParams(location.search);
 const ID = par.get('t');
 const sb = Comune.client();
-let T = null, profili = {}, proposte = {}, turnoVisto = null, errore = '', inserendo = null;
+let T = null, profili = {}, proposte = {}, presenze = {}, turnoVisto = null, errore = '', inserendo = null;
 const MIO = 'pp-mio-' + ID;
 let mio = (() => { try { return JSON.parse(localStorage.getItem(MIO)) || null; } catch (e) { return null; } })();
 // Il QR personale porta ?a=<atleta>&c=<codice>: lo usiamo una volta e lo togliamo dall'indirizzo.
@@ -156,11 +163,13 @@ async function carica() {
     if (error) errore = 'Non riesco a leggere i tornei: ' + error.message;
     return renderElenco(data || []);
   }
-  const [t, p, q] = await Promise.all([
+  const [t, p, q, c] = await Promise.all([
     sb.from('tornei').select('dati').eq('id', ID).maybeSingle(),
     sb.from('profili').select('atleta_id,nickname,motto,avatar').eq('torneo_id', ID),
     sb.from('proposte').select('*').eq('torneo_id', ID),
+    sb.from('presenze').select('atleta_id,quando').eq('torneo_id', ID),
   ]);
+  presenze = Object.fromEntries((c.data || []).map(r => [r.atleta_id, r.quando]));
   proposte = {};
   for (const r of q.data || []) proposte[r.match_id] = r;
   if (t.error) errore = 'Errore di collegamento: ' + t.error.message;
@@ -189,6 +198,7 @@ function testa() {
   const att = T.atleti.filter(a => a.stato !== 'ritirato').length;
   $('meta').innerHTML = esc([data, T.turni.length ? `Turno ${T.turni.length} di ${T.cfg.turni}` : `${T.cfg.turni} turni, non ancora iniziato`, `${att} atleti`].filter(Boolean).join(' · ')) + ' &nbsp; <span class="live">in diretta</span>';
   $('nav').hidden = false;
+  $('navFinale').hidden = !T.finale;
   document.querySelectorAll('nav a').forEach(a => { if (a.getAttribute('href') === '#' + vista()) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
 }
 
@@ -198,9 +208,36 @@ function render() {
   testa();
   const v = vista();
   if (v === 'classifica') renderClassifica();
+  else if (v === 'finale' && T.finale) renderFinale();
   else if (v === 'giocatori') renderGiocatori();
   else if (v === 'profilo') renderProfilo();
   else renderTurno();
+}
+
+const oraBreve = ms => new Date(ms).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+/* Programma previsto dei turni (se l'organizzatore ha indicato l'ora di inizio). */
+function programma() {
+  const or = Engine.orari(T);
+  if (!or.length) return '';
+  const n = T.turni.length;
+  return `<div class="prog">${or.map(o => `<span class="${o.turno <= n ? 'fatto' : ''}${o.turno === n + 1 ? ' pross' : ''}"><b>T${o.turno}</b> ${o.reale ? '' : '~'}${oraBreve(o.ora)}</span>`).join('')}</div>`;
+}
+/* Check-in: il giocatore conferma di essere arrivato. */
+function boxCheckin() {
+  if (!loggato() || !T || T.turni.length >= T.cfg.turni) return '';
+  const q = presenze[mio.a];
+  if (q) return `<div class="panel ci ok2"><b>✓ Presenza confermata</b> alle ${oraBreve(q)}. Buon torneo!</div>`;
+  return `<div class="panel ci"><p style="margin:0 0 10px"><b>Sei arrivato?</b> Conferma la tua presenza: l'organizzatore saprà che ci sei quando genera i turni.</p><button class="pri" data-checkin>Sono arrivato, conferma la presenza</button><p class="err" id="errCi"></p></div>`;
+}
+async function checkin(btn) {
+  btn.disabled = true;
+  const { data, error } = await sb.rpc('conferma_presenza', { p_torneo: ID, p_atleta: mio.a, p_codice: mio.c });
+  btn.disabled = false;
+  const err = $('errCi');
+  if (error) { if (err) err.textContent = /conferma_presenza|function/i.test(error.message) ? 'Il check-in non è ancora attivo per questo torneo: avvisa l\'organizzatore.' : error.message; return; }
+  if (data === false) { if (err) err.textContent = 'Il tuo codice non è più valido: rientra dalla scheda Profilo.'; return; }
+  presenze[mio.a] = new Date().toISOString();
+  render();
 }
 
 /* Risultato inserito da un giocatore: in attesa dell'organizzatore. */
@@ -265,8 +302,11 @@ function renderTurno() {
   const n = T.turni.length;
   if (!n) {
     const iscr = T.atleti.filter(a => a.stato !== 'ritirato').length;
+    const nci = Object.keys(presenze).filter(id => T.atleti.some(a => a.id === id)).length;
+    const or = Engine.orari(T);
     $('app').innerHTML = `<h2 class="head2">Il torneo non è ancora iniziato</h2>
-      <p class="sub">${iscr} ${iscr === 1 ? 'iscritto' : 'iscritti'}. Gli accoppiamenti del primo turno appariranno qui appena l'organizzatore li genera: la pagina si aggiorna da sola, non serve ricaricarla.</p>
+      <p class="sub">${iscr} ${iscr === 1 ? 'iscritto' : 'iscritti'}${nci ? `, ${nci} già ${nci === 1 ? 'arrivato' : 'arrivati'}` : ''}.${or.length ? ` Primo turno previsto alle ${oraBreve(or[0].ora)}.` : ''} Gli accoppiamenti del primo turno appariranno qui appena l'organizzatore li genera: la pagina si aggiorna da sola, non serve ricaricarla.</p>
+      ${programma()}${boxCheckin()}
       <div class="panel"><p style="margin:0 0 12px">Intanto puoi preparare il tuo profilo con nickname, avatar e motto: scegli il tuo nome e inserisci il codice personale che ti ha dato l'organizzatore.</p>
       <div style="display:flex;gap:10px;flex-wrap:wrap"><a class="btn pri" href="#profilo">${mio && !mio.daVerificare ? 'Il mio profilo' : 'Crea il tuo profilo'}</a><a class="btn" href="#giocatori">Vedi gli iscritti</a></div></div>`;
     return;
@@ -286,13 +326,23 @@ function renderTurno() {
       <div class="ris">${ris}</div>${zonaProposta(m, turnoVisto === n)}</article>`;
   }).join('');
   const bye = r.bye ? `<div class="byec"><b>Riposa</b><span>${esc(nick(r.bye) || nomeDi(r.bye))} (bye, ${fmt(T.cfg.pBye)} pt)</span></div>` : '';
-  $('app').innerHTML = `${n > 1 ? `<div class="chips">${T.turni.map((_, i) => `<a href="#turno" data-n="${i + 1}" aria-current="${i + 1 === turnoVisto}">T${i + 1}</a>`).join('')}</div>` : ''}
+  $('app').innerHTML = `${T.finale ? `<div class="panel" style="margin-bottom:16px"><b>È iniziata la fase finale.</b> <a href="#finale">Guarda il tabellone</a></div>` : ''}${n > 1 ? `<div class="chips">${T.turni.map((_, i) => `<a href="#turno" data-n="${i + 1}" aria-current="${i + 1 === turnoVisto}">T${i + 1}</a>`).join('')}</div>` : ''}
     <h2 class="head2">Turno ${turnoVisto}</h2>
-    <p class="sub">${fatti} di ${r.abbinamenti.length} partite concluse${mio ? ' · la tua partita è evidenziata' : ''}</p>
-    <div class="grid">${carte}${bye}</div>`;
+    <p class="sub">${fatti} di ${r.abbinamenti.length} partite concluse${mio ? ' · la tua partita è evidenziata' : ''}${(() => { const o = Engine.orari(T).find(x => x.turno === n + 1); return o && turnoVisto === n ? ` · prossimo turno previsto verso le ${oraBreve(o.ora)}` : ''; })()}</p>
+    ${turnoVisto === n ? boxCheckin() : ''}
+    <div class="grid">${carte}${bye}</div>${turnoVisto === n ? programma() : ''}`;
 }
 
-let visCl = 'tabella', selCl = null;
+function renderFinale() {
+  const pronte = Engine.partiteFinale(T).filter(x => x.m.a && x.m.b && !x.m.ris);
+  const mia = mio && pronte.find(x => [x.m.a, x.m.b].includes(mio.a));
+  $('app').innerHTML = `<h2 class="head2">Fase finale</h2>
+    <p class="sub">Eliminazione diretta, al meglio di ${Engine.bestOfFinale(T.cfg)} set. ${pronte.length ? `${pronte.length} ${pronte.length === 1 ? 'partita da giocare' : 'partite da giocare'} (bordo arancione).` : ''}</p>
+    ${mia ? `<div class="panel" style="margin-bottom:16px"><b>Tocca a te:</b> contro ${esc(nick(mia.m.a === mio.a ? mia.m.b : mia.m.a) || nomeDi(mia.m.a === mio.a ? mia.m.b : mia.m.a))}${mia.m.tavolo ? `, tavolo ${mia.m.tavolo}` : ', in attesa di un tavolo libero'}.</div>` : ''}
+    ${Comune.tabellone(T, { nome: id => nick(id) || nomeDi(id) })}`;
+}
+
+let visCl = 'tabella', selCl = null, catCl = '';
 function renderClassifica() {
   const n0 = T.turni.length;
   const scelta = n0 ? `<div class="vist" role="group" aria-label="Vista" style="margin:0 0 12px"><button data-vis="tabella" aria-pressed="${visCl === 'tabella'}">Tabella</button><button data-vis="andamento" aria-pressed="${visCl === 'andamento'}">Andamento</button></div>` : '';
@@ -301,13 +351,18 @@ function renderClassifica() {
       ${Comune.andamento(T, { sel: selCl, nome: id => nick(id) || nomeDi(id), mio: mio && !mio.daVerificare ? mio.a : null })}`;
     return;
   }
-  const cl = Engine.classifica(T);
+  const tutti = Engine.classifica(T);
+  const cats = (T.categorie || []).filter(c => T.atleti.some(a => a.cat === c.id));
+  const cat = cats.find(c => c.id === catCl);
+  const cl = cat ? tutti.filter(c => { const a = T.atleti.find(x => x.id === c.id); return a.cat === cat.id && a.stato !== 'ritirato'; }).map((c, i) => ({ ...c, ass: c.pos, pos: i + 1 })) : tutti;
+  const premi = cat && T.turni.length ? (cat.premi ?? 3) : 0;
   const crit = (T.cfg.spareggi || []).filter(c => Engine.SPAREGGI[c]);
   const conPari = Engine.ammettePareggio(T.cfg.bestOf) || cl.some(c => c.pareggi);
-  $('app').innerHTML = `<h2 class="head2">${T.turni.length ? 'Classifica' : 'Iscritti'}</h2>
-    <p class="sub">${T.turni.length ? `Dopo ${T.turni.length} ${T.turni.length === 1 ? "turno" : "turni"}. Spareggi: ${crit.map(c => Engine.SPAREGGI[c]).join(', ') || 'nessuno'}.` : 'Ordine di partenza in base al ranking FITeT.'}</p>${scelta}
+  const selCat = cats.length ? `<div class="chips" style="margin:0 0 12px"><a href="#classifica" data-cat="" aria-current="${!cat}">Assoluta</a>${cats.map(c => `<a href="#classifica" data-cat="${esc(c.id)}" aria-current="${cat === c}">${esc(c.nome)}</a>`).join('')}</div>` : '';
+  $('app').innerHTML = `<h2 class="head2">${cat ? esc(cat.nome) : T.turni.length ? 'Classifica' : 'Iscritti'}</h2>
+    <p class="sub">${cat ? `${cl.length} atleti in categoria${premi ? `, ${premi} premiati (🏆)` : ''}. ` : ''}${T.turni.length ? `Dopo ${T.turni.length} ${T.turni.length === 1 ? "turno" : "turni"}. Spareggi: ${crit.map(c => Engine.SPAREGGI[c]).join(', ') || 'nessuno'}.` : 'Ordine di partenza in base al ranking FITeT.'}</p>${selCat}${scelta}
     <div class="scroll"><table><thead><tr><th class="n">Pos</th><th>Atleta</th><th class="n">Punti</th>${crit.map(c => `<th class="n hide-s" title="${esc(Engine.SPAREGGI[c])}">${esc(Engine.SIGLE[c])}</th>`).join('')}<th class="n">${conPari ? 'V-N-P' : 'V-P'}</th><th class="n hide-s">Set</th></tr></thead><tbody>
-    ${cl.map(c => { const a = T.atleti.find(x => x.id === c.id); const n = nick(c.id); return `<tr class="${mio && mio.a === c.id ? 'mio' : ''}"><td class="n pos">${c.pos}</td>
+    ${cl.map(c => { const a = T.atleti.find(x => x.id === c.id); const n = nick(c.id); return `<tr class="${mio && mio.a === c.id ? 'mio' : ''}"><td class="n pos">${c.pos <= premi ? '🏆 ' : ''}${c.pos}${cat ? `<small style="display:block;font-weight:400;font-size:11px">${c.ass}° ass.</small>` : ''}</td>
       <td><div class="chi">${avatar(profili[c.id]?.avatar, a.nome, 36)}<div><b>${esc(n || a.nome)}</b>${a.stato === 'ritirato' ? ' (ritirato)' : ''}<small>${n ? esc(a.nome) + ' · ' : ''}${esc(a.societa || '')}</small></div></div></td>
       <td class="n pt">${fmt(c.punti)}</td>${(c.spareggi || []).map(v => `<td class="n hide-s">${fmt(v)}</td>`).join('')}<td class="n">${conPari ? `${c.vittorie}-${c.pareggi}-${c.sconfitte}` : `${c.vittorie}-${c.sconfitte}`}</td><td class="n hide-s">${c.setV}-${c.setP}</td></tr>`; }).join('')}
     </tbody></table></div>`;
@@ -346,6 +401,7 @@ function renderProfilo() {
   const cl = Engine.classifica(T).find(c => c.id === a.id);
   $('app').innerHTML = `<h2 class="head2">Ciao ${esc(bozza.nickname || a.nome.split(' ')[0])}</h2>
     <p class="sub">${T.turni.length ? `Sei ${cl.pos}° con ${fmt(st[a.id].punti)} punti.` : 'Il torneo non è ancora iniziato.'} Il tuo profilo è visibile a tutti i partecipanti. Dalla scheda Turno puoi anche inserire il risultato della tua partita: lo approva l'organizzatore.</p>
+    ${boxCheckin()}
     <div class="panel"><form class="form" id="fProf">
       <div class="chi">${avatar(bozza.emoji + '|' + bozza.colore, a.nome, 72)}<div><b>${esc(bozza.nickname || a.nome)}</b><small>${esc(a.nome)}${a.societa ? ' · ' + esc(a.societa) : ''}</small></div></div>
       <label>Nickname<input id="pNick" maxlength="24" value="${esc(bozza.nickname)}" placeholder="come vuoi essere chiamato"></label>
@@ -391,10 +447,12 @@ function esci() { mio = null; bozza = null; try { localStorage.removeItem(MIO); 
 
 $('app').addEventListener('click', e => {
   const v = e.target.closest('[data-vis]'); if (v) { visCl = v.dataset.vis; renderClassifica(); return; }
+  const ct = e.target.closest('[data-cat]'); if (ct) { e.preventDefault(); catCl = ct.dataset.cat; renderClassifica(); return; }
   const sl = e.target.closest('[data-sel]'); if (sl && vista() === 'classifica') { selCl = sl.dataset.sel; renderClassifica(); return; }
   const c = e.target.closest('.chips [data-n]'); if (c) { e.preventDefault(); inserendo = null; turnoVisto = +c.dataset.n; renderTurno(); return; }
   const i = e.target.closest('[data-ins]'); if (i) { inserendo = i.dataset.ins; renderTurno(); document.querySelector(`[data-form="${CSS.escape(inserendo)}"] input`)?.focus(); return; }
   if (e.target.closest('[data-annulla]')) { inserendo = null; render(); }
+  const ck = e.target.closest('[data-checkin]'); if (ck) checkin(ck);
 });
 $('app').addEventListener('submit', e => { const f = e.target.closest('[data-form]'); if (f) { e.preventDefault(); inviaProposta(f); } });
 $('app').addEventListener('input', e => {
@@ -414,6 +472,7 @@ if (sb && ID) {
       if (p.eventType === 'DELETE') delete proposte[r.match_id]; else proposte[r.match_id] = r;
       if (vista() === 'turno') render();
     })
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'presenze', filter: `torneo_id=eq.${ID}` }, p => { if (p.new?.atleta_id) presenze[p.new.atleta_id] = p.new.quando; else if (p.old?.atleta_id) delete presenze[p.old.atleta_id]; if (vista() === 'turno' && !inserendo) render(); })
     .on('postgres_changes', { event: '*', schema: 'public', table: 'profili', filter: `torneo_id=eq.${ID}` }, p => { if (p.new?.atleta_id) profili[p.new.atleta_id] = p.new; else if (p.old?.atleta_id) delete profili[p.old.atleta_id]; if (vista() !== 'profilo') render(); })
     .subscribe();
   setInterval(() => { if (vista() !== 'profilo' && !document.hidden) carica(); }, 60000);

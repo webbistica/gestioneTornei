@@ -7,7 +7,7 @@
   const xhr = (m, body) => { const x = new XMLHttpRequest(); x.open(m, window.MOCK_REMOTO, false); x.send(body); return x.responseText; };
   const load = () => {
     const d = JSON.parse((window.MOCK_REMOTO ? xhr('GET') : localStorage.getItem(K)) || vuoto);
-    d.archivio = d.archivio || []; d.proposte = d.proposte || [];
+    d.archivio = d.archivio || []; d.proposte = d.proposte || []; d.presenze = d.presenze || [];
     if (window.MOCK_REMOTO) d.sess = JSON.parse(localStorage.getItem(K + 'sess') || 'null');
     return d;
   };
@@ -15,7 +15,7 @@
     if (!window.MOCK_REMOTO) return localStorage.setItem(K, JSON.stringify(d));
     localStorage.setItem(K + 'sess', JSON.stringify(d.sess)); const { sess, ...resto } = d; xhr('POST', JSON.stringify(resto));
   };
-  const pk = { tornei: ['id'], profili: ['torneo_id', 'atleta_id'], codici: ['torneo_id', 'atleta_id'], proposte: ['torneo_id', 'match_id'], archivio: ['id'] };
+  const pk = { tornei: ['id'], profili: ['torneo_id', 'atleta_id'], codici: ['torneo_id', 'atleta_id'], proposte: ['torneo_id', 'match_id'], archivio: ['id'], presenze: ['torneo_id', 'atleta_id'] };
   function builder(table) {
     const st = { op: 'select', filters: [], rows: null, single: false, lim: null, ret: false };
     const b = {
@@ -76,6 +76,12 @@
       const d = load();
       const ok = d.codici.some(c => c.torneo_id === a.p_torneo && c.atleta_id === a.p_atleta && c.codice === String(a.p_codice).trim().toUpperCase());
       if (fn === 'verifica_codice') return { data: ok, error: null };
+      if (fn === 'conferma_presenza') {
+        if (!ok) return { data: false, error: null };
+        d.presenze = d.presenze || [];
+        if (!d.presenze.some(x => x.torneo_id === a.p_torneo && x.atleta_id === a.p_atleta)) d.presenze.push({ torneo_id: a.p_torneo, atleta_id: a.p_atleta, quando: new Date().toISOString() });
+        save(d); return { data: true, error: null };
+      }
       if (fn === 'proponi_risultato') {
         if (!ok) return { data: false, error: null };
         const t = d.tornei.find(x => x.id === a.p_torneo); const ult = t.dati.turni[t.dati.turni.length - 1];

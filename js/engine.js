@@ -320,7 +320,10 @@ const Engine = (() => {
   function cfgDefault() {
     return {
       turni: 5, tavoli: 4, bestOf: 5,
-      pV: 1, pN: 0.5, pS: 0, pSet: 0, pBye: 1, pForfait: 0,
+      pV: 1, pN: 0.5, pS: 0, pSet: 0, pBye: 1, pForfait: 0, pTardivo: 0,
+      oraInizio: '', minPartita: 20, minPausa: 5,
+      evitaSocieta: 0, accelerati: 0,
+      finale: 0, finaleBestOf: 5, consolation: '', terzoPosto: false,
       rankingOrdine: 'desc',
       spareggi: ['buch', 'diretto', 'diffset', 'diffpunti'],
       puntiSet: 11,
@@ -460,8 +463,40 @@ const Engine = (() => {
         st[t.bye].storia.push({ turno: r + 1, tipo: 'bye' });
       }
       for (const id of t.assenti || []) if (st[id]) st[id].storia.push({ turno: r + 1, tipo: 'assente' });
+      // Iscritti in ritardo: per i turni giocati prima del loro arrivo ricevono i punti di compensazione.
+      for (const a of T.atleti) if ((a.daTurno || 1) > r + 1 && st[a.id]) {
+        st[a.id].punti += cfg.pTardivo || 0;
+        st[a.id].storia.push({ turno: r + 1, tipo: 'tardivo' });
+      }
     }
     return st;
+  }
+
+  /* Orari previsti: inizio di ogni turno. Per i turni già generati vale l'ora reale (t.inizio);
+     per gli altri si stima da durata della partita, numero di batterie (partite / tavoli) e pausa.
+     Restituisce un array di { turno, ora (ms), reale, ritardo } oppure [] se manca l'ora di inizio. */
+  function orari(T, adesso = Date.now()) {
+    const cfg = T.cfg, out = [];
+    const min = Math.max(1, +cfg.minPartita || 20) * 60000, pausa = Math.max(0, +cfg.minPausa || 0) * 60000;
+    const attivi = T.atleti.filter(a => a.stato !== 'ritirato').length;
+    const batterie = r => r ? Math.max(1, ...r.abbinamenti.map(m => m.batteria || 1)) : Math.max(1, Math.ceil(Math.floor(attivi / 2) / Math.max(1, cfg.tavoli || 1)));
+    let prossimo = null;
+    if (/^\d{1,2}:\d{2}$/.test(cfg.oraInizio || '') && T.data) prossimo = new Date(`${T.data}T${cfg.oraInizio.padStart(5, '0')}`).getTime();
+    for (let k = 0; k < (cfg.turni || 0); k++) {
+      const r = T.turni[k];
+      if (r && r.inizio) { out.push({ turno: k + 1, ora: r.inizio, reale: true }); prossimo = r.inizio; }
+      else if (prossimo === null) return out.length ? out : [];
+      else {
+        // il prossimo da generare: se il turno precedente è finito può partire prima, mai nel passato
+        const ult = T.turni[k - 1];
+        if (k === T.turni.length && ult && turnoCompleto(ult)) prossimo = Math.max(adesso, Math.min(prossimo, adesso + pausa));
+        out.push({ turno: k + 1, ora: prossimo, reale: false });
+      }
+      let fine = prossimo + batterie(r) * min;
+      if (r && !turnoCompleto(r) && fine < adesso) fine = adesso;   // turno in corso oltre il previsto: il successivo slitta
+      prossimo = fine + pausa;
+    }
+    return out;
   }
 
   /* ---------- Classifica con spareggi ---------- */
@@ -533,27 +568,36 @@ const Engine = (() => {
     const assenti = new Set(opz.assenti || []);
     const ids = T.atleti.filter(a => a.stato !== 'ritirato' && !assenti.has(a.id)).map(a => a.id);
     if (ids.length < 2) return { errore: 'Servono almeno 2 atleti presenti per accoppiare un turno.' };
-    ids.sort((x, y) => st[y].punti - st[x].punti || seed[x] - seed[y]);
+    const unit = (cfg.pV - cfg.pS) > 0 ? (cfg.pV - cfg.pS) : 1;
+    // Punteggio usato per accoppiare: quello reale più l'eventuale punto virtuale dei turni accelerati.
+    const bonus = bonusAccelerato(T, r, ids, seed, unit);
+    const pt = {};
+    for (const id of ids) pt[id] = st[id].punti + (bonus[id] || 0);
+    ids.sort((x, y) => pt[y] - pt[x] || seed[x] - seed[y]);
     const N = ids.length;
     const pos = {}, gSize = {}, gIdx = {};
     const gruppi = [];
     for (const id of ids) {
       const last = gruppi[gruppi.length - 1];
-      if (last && arr(st[last[0]].punti) === arr(st[id].punti)) last.push(id); else gruppi.push([id]);
+      if (last && arr(pt[last[0]]) === arr(pt[id])) last.push(id); else gruppi.push([id]);
     }
     gruppi.forEach((g, gi) => g.forEach((id, i) => { pos[id] = i; gSize[id] = g.length; gIdx[id] = gi; }));
     const overall = {};
     ids.forEach((id, i) => { overall[id] = i; });
-    const unit = (cfg.pV - cfg.pS) > 0 ? (cfg.pV - cfg.pS) : 1;
-    const minS = st[ids[N - 1]].punti;
+    const minS = pt[ids[N - 1]];
     const prev = r - 1;
+    // Stessa società: nei primi `evitaSocieta` turni si evita, se possibile senza cambiare i gruppi di punteggio.
+    const soc = {};
+    for (const a of T.atleti) soc[a.id] = String(a.societa || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim();
+    const evitaSoc = r < (cfg.evitaSocieta | 0);
 
-    const C_SCORE = 1e6, C_FLOAT = 1e4, C_REMATCH = 1e13;
+    const C_SCORE = 1e6, C_SOC = 1e5, C_FLOAT = 1e4, C_REMATCH = 1e13;
     const costoCoppia = (x, y) => {
       let hi = x, lo = y;
-      if (st[y].punti > st[x].punti || (st[y].punti === st[x].punti && pos[y] < pos[x])) { hi = y; lo = x; }
-      const d = Math.min(10, (st[hi].punti - st[lo].punti) / unit);
+      if (pt[y] > pt[x] || (pt[y] === pt[x] && pos[y] < pos[x])) { hi = y; lo = x; }
+      const d = Math.min(10, (pt[hi] - pt[lo]) / unit);
       let c = Math.round(d * d * 100) * C_SCORE;
+      if (evitaSoc && soc[x] && soc[x] === soc[y]) c += C_SOC;
       if (gIdx[hi] === gIdx[lo]) {
         const h = Math.floor(gSize[hi] / 2);
         c += Math.abs(pos[lo] - pos[hi] - h);
@@ -565,7 +609,7 @@ const Engine = (() => {
       return c;
     };
     const costoBye = x => {
-      const d = Math.min(10, (st[x].punti - minS) / unit + 1);
+      const d = Math.min(10, (pt[x] - minS) / unit + 1);
       return Math.round(d * d * 100) * C_SCORE + (N - 1 - overall[x]);
     };
 
@@ -619,18 +663,160 @@ const Engine = (() => {
     const coppie = ris.coppie.map(([x, y]) => {
       // il giocatore "a" è quello con più punti (o testa di serie migliore)
       if (st[y].punti > st[x].punti || (st[y].punti === st[x].punti && seed[y] < seed[x])) [x, y] = [y, x];
-      return { a: x, b: y, pa: st[x].punti, pb: st[y].punti, rip: st[x].incontrati.has(y) };
-    }).sort((m, n) => (n.pa - m.pa) || (n.pb - m.pb) || (Math.min(seed[m.a], seed[m.b]) - Math.min(seed[n.a], seed[n.b])));
+      return { a: x, b: y, pa: st[x].punti, pb: st[y].punti, va: pt[x], vb: pt[y], rip: st[x].incontrati.has(y), soc: evitaSoc && soc[x] && soc[x] === soc[y] };
+    }).sort((m, n) => (Math.max(n.va, n.vb) - Math.max(m.va, m.vb)) || (n.pa - m.pa) || (n.pb - m.pb) || (Math.min(seed[m.a], seed[m.b]) - Math.min(seed[n.a], seed[n.b])));
     const tav = Math.max(1, cfg.tavoli | 0);
     const abbinamenti = coppie.map((c, k) => ({
       id: `r${r + 1}m${k + 1}`, a: c.a, b: c.b, tavolo: (k % tav) + 1, batteria: Math.floor(k / tav) + 1,
-      puntiPrima: [c.pa, c.pb], ris: null, ...(c.rip ? { ripetuto: true } : {}),
+      puntiPrima: [c.pa, c.pb], ris: null, ...(c.rip ? { ripetuto: true } : {}), ...(c.soc ? { stessaSocieta: true } : {}),
     }));
-    return { turno: { n: r + 1, abbinamenti, bye: ris.bye, assenti: [...assenti] }, avvisi };
+    if (Object.keys(bonus).length) avvisi.push(`Turno accelerato: per accoppiare, i primi ${Object.keys(bonus).length} del ranking partono con ${bonus[Object.keys(bonus)[0]] === unit ? 'un punto' : 'mezzo punto'} virtuale (non conta in classifica).`);
+    return { turno: { n: r + 1, abbinamenti, bye: ris.bye, assenti: [...assenti], ...(Object.keys(bonus).length ? { accelerato: true } : {}) }, avvisi };
+  }
+
+  /* Turni accelerati (sistema Baku FIDE): nei primi `accelerati` turni la metà alta del ranking
+     (gruppo A, un numero pari di atleti ≈ N/2) riceve un punto virtuale solo per gli accoppiamenti,
+     così i più forti si incontrano prima tra loro. Nella seconda metà dei turni accelerati vale mezzo punto. */
+  function bonusAccelerato(T, r, ids, seed, unit) {
+    const k = T.cfg.accelerati | 0;
+    if (r >= k) return {};
+    const tutti = T.atleti.filter(a => a.stato !== 'ritirato').map(a => a.id).sort((x, y) => seed[x] - seed[y]);
+    const nA = 2 * Math.ceil(tutti.length / 4);
+    if (nA < 2 || tutti.length < 8) return {};
+    const v = r < Math.ceil(k / 2) ? unit : unit / 2;
+    const presenti = new Set(ids), b = {};
+    for (const id of tutti.slice(0, nA)) if (presenti.has(id)) b[id] = v;
+    return b;
+  }
+
+  /* ---------- Fase finale a eliminazione diretta ----------
+     T.finale = { tabelloni: [{ id, nome, giri: [[partita, ...], ...] }], terzo: partita|null }
+     Partita: { id, a, b, ris, tavolo }. a/b: id dell'atleta, null = ancora da definire, '' = vuoto (bye). */
+  const potenza2 = n => { let p = 1; while (p < n) p *= 2; return p; };
+  function ordineSemi(P) {
+    let o = [1];
+    while (o.length < P) { const m = o.length * 2 + 1; o = o.flatMap(s => [s, m - s]); }
+    return o;
+  }
+  function bestOfFinale(cfg) {
+    const b = +cfg.finaleBestOf || cfg.bestOf;
+    return b % 2 ? b : b + 1;
+  }
+  const cfgFinale = cfg => ({ ...cfg, bestOf: bestOfFinale(cfg) });
+  function vincitore(m, cfg) {
+    if (!m) return null;
+    if (m.a === '' && m.b === '') return '';
+    if (m.a === '') return m.b;
+    if (m.b === '') return m.a;
+    if (!m.a || !m.b || !m.ris) return null;
+    const e = esito(m, cfgFinale(cfg));
+    return e && e.vincitore ? m[e.vincitore] : null;
+  }
+  function perdente(m, cfg) {
+    if (!m) return null;
+    if (m.a === '' || m.b === '') return '';
+    const w = vincitore(m, cfg);
+    return w ? (w === m.a ? m.b : m.a) : null;
+  }
+  function nuovoTabellone(id, nome, ordinati) {
+    const P = potenza2(Math.max(2, ordinati.length));
+    const pos = ordineSemi(P);
+    const giri = [];
+    const g0 = [];
+    for (let j = 0; j < P / 2; j++) g0.push({ id: `${id}1-${j + 1}`, a: ordinati[pos[2 * j] - 1] ?? '', b: ordinati[pos[2 * j + 1] - 1] ?? '', ris: null });
+    giri.push(g0);
+    for (let k = 1, n = P / 4; n >= 1; k++, n /= 2) giri.push(Array.from({ length: n }, (_, j) => ({ id: `${id}${k + 1}-${j + 1}`, a: null, b: null, ris: null })));
+    return { id, nome, giri };
+  }
+  /* Crea i tabelloni dalla classifica attuale. */
+  function creaFinale(T) {
+    const cfg = T.cfg, K = cfg.finale | 0;
+    const cl = classifica(T).filter(c => T.atleti.find(a => a.id === c.id)?.stato !== 'ritirato').map(c => c.id);
+    if (K < 2 || cl.length < 2) return { errore: 'Servono almeno 2 atleti per la fase finale.' };
+    const qual = cl.slice(0, K);
+    const F = { creata: Date.now(), tabelloni: [nuovoTabellone('p', 'Tabellone principale', qual)], terzo: null };
+    if (cfg.terzoPosto && qual.length >= 4) F.terzo = { id: 't1', a: null, b: null, ris: null };
+    if (cfg.consolation === 'non') {
+      const altri = cl.slice(K, 2 * K);
+      if (altri.length >= 2) F.tabelloni.push(nuovoTabellone('c', 'Consolation', altri));
+    }
+    if (cfg.consolation === 'perdenti') {
+      const P = F.tabelloni[0].giri[0].length * 2;
+      if (P >= 4) {
+        const c = nuovoTabellone('c', 'Consolation', Array(P / 2).fill('x'));
+        c.giri[0].forEach(m => { m.a = null; m.b = null; });
+        c.perdenti = true;
+        F.tabelloni.push(c);
+      }
+    }
+    T.finale = F;
+    propagaFinale(T);
+    return { finale: F };
+  }
+  /* Porta avanti vincitori (e perdenti per consolation e 3° posto); se un incontro cambia giocatori il risultato si cancella. */
+  function propagaFinale(T) {
+    const F = T.finale; if (!F) return;
+    const cfg = T.cfg;
+    const imposta = (m, a, b) => {
+      if (m.a !== a || m.b !== b) { m.a = a; m.b = b; m.ris = null; }
+      if (m.a === '' || m.b === '') m.ris = null;
+    };
+    const P = F.tabelloni[0];
+    const avanza = tab => {
+      for (let k = 1; k < tab.giri.length; k++) tab.giri[k].forEach((m, j) => imposta(m, vincitore(tab.giri[k - 1][2 * j], cfg), vincitore(tab.giri[k - 1][2 * j + 1], cfg)));
+    };
+    avanza(P);
+    for (const tab of F.tabelloni.slice(1)) {
+      if (tab.perdenti) tab.giri[0].forEach((m, j) => imposta(m, perdente(P.giri[0][2 * j], cfg), perdente(P.giri[0][2 * j + 1], cfg)));
+      avanza(tab);
+    }
+    if (F.terzo) {
+      const semi = P.giri[P.giri.length - 2];
+      if (semi) imposta(F.terzo, perdente(semi[0], cfg), perdente(semi[1], cfg));
+    }
+  }
+  /* Tutte le partite della fase finale, nell'ordine in cui si giocano. */
+  function partiteFinale(T) {
+    const F = T.finale; if (!F) return [];
+    const out = [];
+    const max = Math.max(...F.tabelloni.map(t => t.giri.length));
+    for (let k = 0; k < max; k++) for (const tab of F.tabelloni) {
+      const g = tab.giri[k]; if (!g) continue;
+      const ultimo = k === tab.giri.length - 1;
+      if (ultimo && tab.id === 'p' && F.terzo) out.push({ m: F.terzo, tab, giro: 'Finale 3° posto', k });
+      for (const m of g) out.push({ m, tab, giro: nomeGiro(tab.giri.length - k), k });
+    }
+    return out;
+  }
+  function nomeGiro(rest) {
+    return rest === 1 ? 'Finale' : rest === 2 ? 'Semifinali' : rest === 3 ? 'Quarti di finale' : rest === 4 ? 'Ottavi di finale' : rest === 5 ? 'Sedicesimi di finale' : `Turno a ${2 ** rest}`;
+  }
+  /* Assegna i tavoli liberi alle partite pronte (entrambi i giocatori noti e risultato mancante). */
+  function tavoliFinale(T) {
+    const tav = Math.max(1, T.cfg.tavoli | 0);
+    const tutte = partiteFinale(T).map(x => x.m);
+    const pronta = m => m.a && m.b && !m.ris;
+    for (const m of tutte) if (!pronta(m) && !m.ris) delete m.tavolo;
+    const occupati = new Set(tutte.filter(m => pronta(m) && m.tavolo).map(m => m.tavolo));
+    for (const m of tutte) if (pronta(m) && !m.tavolo) {
+      let n = 1; while (occupati.has(n) && n <= tav) n++;
+      if (n > tav) break;
+      m.tavolo = n; occupati.add(n);
+    }
+  }
+  function podioFinale(T) {
+    const F = T.finale; if (!F) return null;
+    const P = F.tabelloni[0], fin = P.giri[P.giri.length - 1][0];
+    const primo = vincitore(fin, T.cfg);
+    if (!primo) return null;
+    const semi = P.giri[P.giri.length - 2] || [];
+    const terzo = F.terzo ? vincitore(F.terzo, T.cfg) : null;
+    return { primo, secondo: perdente(fin, T.cfg), terzi: F.terzo ? (terzo ? [terzo] : []) : semi.map(m => perdente(m, T.cfg)).filter(Boolean) };
   }
 
   function turnoCompleto(t) { return t.abbinamenti.every(m => m.ris); }
 
-  return { setPerVincere, ammettePareggio, maxWeightMatching, erroreSet, analizzaParziali, SPAREGGI, SIGLE, cfgDefault, seedOrder, seedIndex, erroreRisultato, esito, calcola, classifica, accoppia, turnoCompleto, haRanking };
+  return { setPerVincere, ammettePareggio, maxWeightMatching, erroreSet, analizzaParziali, SPAREGGI, SIGLE, cfgDefault, seedOrder, seedIndex, erroreRisultato, esito, calcola, classifica, accoppia, turnoCompleto, haRanking, orari,
+    creaFinale, propagaFinale, partiteFinale, tavoliFinale, podioFinale, vincitore, perdente, bestOfFinale, cfgFinale, nomeGiro };
 })();
 if (typeof module !== 'undefined') module.exports = Engine;

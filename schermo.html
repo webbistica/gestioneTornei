@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Schermo in sala</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Pagina per un televisore o un proiettore: grande, scura, si aggiorna e cambia schermata da sola. */
+:root{--bg:#081322;--pan:#12223a;--ink:#eef3fa;--mut:#9fb0c6;--line:#24395a;--acc:#ff6b1a;--accInk:#ff8a45;--ok:#4cc488}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:400 1.6vw/1.3 Inter,system-ui,sans-serif;overflow:hidden;display:grid;grid-template-rows:auto 1fr auto}
+h1,h2{font-family:"Barlow Semi Condensed",Inter,sans-serif;font-weight:700;margin:0;line-height:1.05}
+header{display:flex;align-items:center;gap:1.6vw;padding:1.4vw 2.4vw;background:#0f2d55}
+header img{height:5vw;max-width:14vw;object-fit:contain;background:#fff;border-radius:.6vw;padding:.3vw}
+header h1{font-size:3.4vw;flex:1}
+header .meta{font-size:1.5vw;color:#d3e2f7;text-align:right}
+header .ora{font-family:"Barlow Semi Condensed",sans-serif;font-size:3vw;font-weight:700}
+main{padding:1.6vw 2.4vw;overflow:hidden}
+main h2{font-size:2.8vw;margin-bottom:1.2vw}
+main h2 small{font-size:1.6vw;color:var(--mut);font-weight:600;margin-left:1vw}
+.grid{display:grid;grid-template-columns:repeat(var(--col,3),1fr);gap:1vw}
+.m{background:var(--pan);border-radius:1vw;padding:.9vw 1.1vw;display:grid;grid-template-columns:auto 1fr auto;gap:.4vw 1vw;align-items:center}
+.m .tav{grid-row:span 2;font-family:"Barlow Semi Condensed",sans-serif;font-weight:700;font-size:2.6vw;color:var(--acc);text-align:center;min-width:4vw}
+.m .tav small{display:block;font-size:1vw;color:var(--mut);font-weight:600}
+.m .pl{display:flex;align-items:center;gap:.7vw;font-size:1.7vw;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.m .pl span{overflow:hidden;text-overflow:ellipsis}
+.m .pl.w{color:var(--ok)}
+.m .s{font-family:"Barlow Semi Condensed",sans-serif;font-size:2.2vw;font-weight:700;text-align:right}
+.m .s.attesa{font-size:1.2vw;color:var(--mut);font-weight:600}
+.m.fatto{opacity:.75}
+table{width:100%;border-collapse:collapse;font-size:1.8vw}
+th{font-size:1.1vw;color:var(--mut);text-transform:uppercase;letter-spacing:.05em;text-align:left;padding:.4vw .8vw;font-weight:600}
+td{padding:.55vw .8vw;border-top:1px solid var(--line)}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+td.pos{font-family:"Barlow Semi Condensed",sans-serif;font-weight:700;font-size:2.2vw;color:var(--acc);width:5vw}
+td .nm{display:flex;align-items:center;gap:.8vw;font-weight:600}
+td small{color:var(--mut);font-size:1.2vw;font-weight:400;margin-left:.6vw}
+.av{display:inline-grid;place-items:center;border-radius:50%;background:var(--c);color:#fff;font-weight:700;flex:none;line-height:1;box-shadow:0 0 0 2px rgba(255,255,255,.85);overflow:hidden}
+.av img{width:100%;height:100%}
+.attesa-box{display:grid;grid-template-columns:1fr auto;gap:3vw;align-items:center;height:100%}
+.attesa-box .big{font-size:4.4vw;font-family:"Barlow Semi Condensed",sans-serif;font-weight:700;line-height:1.1}
+.attesa-box p{font-size:2vw;color:var(--mut);margin:.8vw 0}
+.qrbig{background:#fff;padding:1vw;border-radius:1vw;text-align:center;color:#000;font-size:1.3vw}
+.qrbig svg{width:24vw;height:24vw;display:block}
+.prog{display:flex;flex-wrap:wrap;gap:.6vw;margin-top:1.4vw}
+.prog span{border:1px solid var(--line);border-radius:99px;padding:.3vw 1vw;font-size:1.4vw;color:var(--mut)}
+.prog span.pross{border-color:var(--acc);color:var(--ink)}
+footer{display:flex;align-items:center;gap:1.2vw;padding:.8vw 2.4vw;background:#0b1a2e;font-size:1.3vw;color:var(--mut)}
+footer svg{width:5.5vw;height:5.5vw;background:#fff;border-radius:.4vw}
+footer .dots{margin-left:auto;display:flex;gap:.5vw}
+footer .dots i{width:.8vw;height:.8vw;border-radius:50%;background:var(--line)}
+footer .dots i.on{background:var(--acc)}
+.err{font-size:2vw;color:#ff7a6e;padding:4vw}
+#fs{position:fixed;right:1vw;bottom:1vw;opacity:0;transition:opacity .3s;font:600 14px Inter,sans-serif;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--pan);color:var(--ink);cursor:pointer}
+body:hover #fs{opacity:1}
+main .tbS h3{font-size:2.2vw;margin-bottom:.6vw}main .tbPod{font-size:1.8vw}
+main .tbW{overflow:hidden}main .tbG{min-width:0;gap:1.2vw}main .tbC{width:auto;flex:1}main .tbC h4{font-size:1vw;margin-bottom:.6vw}
+main .tbM{background:var(--pan);border-color:var(--line);padding:.4vw .7vw;border-radius:.6vw}main .tbM.pronta{border-color:var(--acc)}
+main .tbR{font-size:1.35vw}main .tbT,main .tbP{font-size:.9vw}main .tbM.nulla{min-height:3.5vw}main .tbL{gap:.6vw}
+@media (max-aspect-ratio:1/1){body{font-size:2.6vw}.grid{--col:2!important}}
+</style>
+</head>
+<body>
+<header><img id="logo" alt="" hidden><h1 id="titolo">Torneo</h1><div class="meta"><div class="ora" id="ora"></div><div id="meta"></div></div></header>
+<main id="app"><p class="err">Caricamento…</p></main>
+<footer id="piede"></footer>
+<button id="fs" type="button">Schermo intero</button>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script src="js/config.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/comune.js"></script>
+<script>
+{
+const { esc, fmt, avatar } = Comune;
+const $ = id => document.getElementById(id);
+const ID = new URLSearchParams(location.search).get('t');
+const SECONDI = Math.max(5, +new URLSearchParams(location.search).get('s') || 15);   // durata di ogni schermata
+const sb = Comune.client();
+let T = null, profili = {}, presenze = {}, errore = '', pagina = 0, timer = null;
+const nomeDi = id => T.atleti.find(a => a.id === id)?.nome ?? '—';
+const nome = id => profili[id]?.nickname || nomeDi(id);
+const oraBreve = ms => new Date(ms).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+const url = () => Comune.urlPubblico(ID).replace('/schermo.html', '/index.html');
+
+async function carica() {
+  if (!sb || !ID) { errore = !ID ? 'Manca il torneo nell\'indirizzo (…/schermo.html?t=codice).' : 'Il sito non è collegato al database.'; return mostra(); }
+  const [t, p, c] = await Promise.all([
+    sb.from('tornei').select('dati').eq('id', ID).maybeSingle(),
+    sb.from('profili').select('atleta_id,nickname,avatar').eq('torneo_id', ID),
+    sb.from('presenze').select('atleta_id').eq('torneo_id', ID),
+  ]);
+  if (t.error) errore = 'Errore di collegamento: ' + t.error.message;
+  else if (!t.data) errore = 'Torneo non trovato.';
+  else { T = t.data.dati; errore = ''; }
+  profili = Object.fromEntries((p.data || []).map(r => [r.atleta_id, r]));
+  presenze = Object.fromEntries((c.data || []).map(r => [r.atleta_id, true]));
+  mostra();
+}
+
+/* Le schermate da far scorrere: turno in corso (a pagine), classifica (a pagine), oppure l'attesa. */
+function schermate() {
+  const n = T.turni.length, out = [];
+  if (!n) return [{ tipo: 'attesa' }];
+  const r = T.turni[n - 1];
+  const perPag = innerWidth / innerHeight > 1.2 ? 12 : 10;
+  if (T.finale) {
+    const pronte = Engine.partiteFinale(T).filter(x => x.m.a && x.m.b && !x.m.ris).sort((x, y) => (!x.m.tavolo - !y.m.tavolo) || ((x.m.tavolo || 0) - (y.m.tavolo || 0)));
+    for (let i = 0; i < pronte.length; i += perPag) out.push({ tipo: 'pronte', lista: pronte.slice(i, i + perPag) });
+    for (const tab of T.finale.tabelloni) out.push({ tipo: 'tabellone', tab });
+    const cl = Engine.classifica(T), righe = innerHeight > 700 ? 12 : 10;
+    out.push({ tipo: 'classifica', lista: cl.slice(0, righe), dopo: n, finale: true });
+    return out;
+  }
+  const ordinati = [...r.abbinamenti].sort((x, y) => (!!x.ris - !!y.ris) || (x.batteria - y.batteria) || (x.tavolo - y.tavolo));
+  for (let i = 0; i < ordinati.length; i += perPag) out.push({ tipo: 'turno', lista: ordinati.slice(i, i + perPag), da: i, tot: ordinati.length, bye: i + perPag >= ordinati.length ? r.bye : null });
+  if (!r.abbinamenti.length) out.push({ tipo: 'turno', lista: [], da: 0, tot: 0, bye: r.bye });
+  const cl = Engine.classifica(T, Engine.turnoCompleto(r) ? n : n - 1);
+  const righe = innerHeight > 700 ? 12 : 10;
+  if (n > 1 || Engine.turnoCompleto(r)) for (let i = 0; i < Math.min(cl.length, righe * 3); i += righe) out.push({ tipo: 'classifica', lista: cl.slice(i, i + righe), dopo: Engine.turnoCompleto(r) ? n : n - 1 });
+  return out;
+}
+
+function mostra() {
+  if (errore || !T) { $('app').innerHTML = `<p class="err">${esc(errore || 'Caricamento…')}</p>`; return; }
+  $('titolo').textContent = T.nome; document.title = T.nome + ' · schermo';
+  const lg = Comune.logoValido(T.logo) ? T.logo : '';
+  if (lg && $('logo').getAttribute('src') !== lg) $('logo').src = lg;
+  $('logo').hidden = !lg;
+  const n = T.turni.length;
+  $('meta').textContent = T.finale ? 'Fase finale' : n ? `Turno ${n} di ${T.cfg.turni}` : `${T.cfg.turni} turni`;
+  const sc = schermate();
+  if (pagina >= sc.length) pagina = 0;
+  const s = sc[pagina];
+  const st = Engine.calcola(T);
+  const or = Engine.orari(T);
+  if (s.tipo === 'attesa') {
+    const iscr = T.atleti.filter(a => a.stato !== 'ritirato');
+    const arr = iscr.filter(a => presenze[a.id]).length;
+    $('app').innerHTML = `<div class="attesa-box"><div>
+      <div class="big">${or.length ? `Si comincia alle ${oraBreve(or[0].ora)}` : 'Il torneo sta per iniziare'}</div>
+      <p>${iscr.length} iscritti${arr ? ` · ${arr} hanno fatto il check-in` : ''}</p>
+      <p>Inquadra il QR: scegli il tuo nome, crea il profilo con il codice dell'organizzatore e conferma la presenza.</p>
+      ${or.length ? `<div class="prog">${or.map(o => `<span class="${o.turno === 1 ? 'pross' : ''}">T${o.turno} ~${oraBreve(o.ora)}</span>`).join('')}</div>` : ''}
+      </div><div class="qrbig">${Comune.qrSvg(url(), 400)}<div>${esc(url().replace(/^https?:\/\//, ''))}</div></div></div>`;
+  } else if (s.tipo === 'turno') {
+    const r = T.turni[n - 1];
+    const fatti = r.abbinamenti.filter(m => m.ris).length;
+    const dopo = or.find(o => o.turno === n + 1);
+    const col = s.lista.length > 8 ? 3 : s.lista.length > 4 ? 2 : Math.max(1, Math.min(2, s.lista.length));
+    const pl = (id, w) => `<div class="pl ${w ? 'w' : ''}">${avatar(profili[id]?.avatar, nomeDi(id), Math.round(innerWidth * .028))}<span>${esc(nome(id))}</span></div>`;
+    $('app').innerHTML = `<h2>Turno ${n}<small>${fatti} di ${r.abbinamenti.length} partite concluse${dopo ? ` · prossimo turno verso le ${oraBreve(dopo.ora)}` : ''}${s.tot > s.lista.length ? ` · ${s.da + 1}-${s.da + s.lista.length} di ${s.tot}` : ''}</small></h2>
+      <div class="grid" style="--col:${col}">${s.lista.map(m => {
+        const e = Engine.esito(m, T.cfg);
+        const [va, vb] = !e ? ['in corso', ''] : e.wo ? [e.vincitore === 'a' ? 'V' : 'F', e.vincitore === 'b' ? 'V' : 'F'] : [e.setA, e.setB];
+        const cl = !e ? 's attesa' : 's';
+        const ra = `<div class="${cl}">${va}</div>`, rb = `<div class="${cl}">${vb}</div>`;
+        return `<div class="m ${e ? 'fatto' : ''}"><div class="tav">${m.tavolo}<small>${m.batteria > 1 ? m.batteria + 'ª batt.' : 'tavolo'}</small></div>${pl(m.a, e?.vincitore === 'a')}${ra}${pl(m.b, e?.vincitore === 'b')}${rb}</div>`;
+      }).join('')}${s.bye ? `<div class="m"><div class="tav">–<small>riposa</small></div>${pl(s.bye)}<div class="s attesa">bye</div></div>` : ''}</div>`;
+  } else if (s.tipo === 'pronte') {
+    const col = s.lista.length > 8 ? 3 : s.lista.length > 4 ? 2 : Math.max(1, Math.min(2, s.lista.length));
+    const pl = id => `<div class="pl">${avatar(profili[id]?.avatar, nomeDi(id), Math.round(innerWidth * .028))}<span>${esc(nome(id))}</span></div>`;
+    $('app').innerHTML = `<h2>Fase finale<small>partite da giocare</small></h2>
+      <div class="grid" style="--col:${col}">${s.lista.map(x => `<div class="m"><div class="tav">${x.m.tavolo || '–'}<small>${x.m.tavolo ? 'tavolo' : 'in attesa'}</small></div>${pl(x.m.a)}<div class="s attesa">${esc(x.tab.id === 'p' ? x.giro : 'Consolation')}</div>${pl(x.m.b)}<div class="s attesa">${esc(x.tab.id === 'p' ? '' : x.giro)}</div></div>`).join('')}</div>`;
+  } else if (s.tipo === 'tabellone') {
+    const F = T.finale;
+    $('app').innerHTML = Comune.tabellone({ ...T, finale: { ...F, tabelloni: [s.tab], terzo: s.tab.id === 'p' ? F.terzo : null } }, { nome });
+  } else {
+    $('app').innerHTML = `<h2>Classifica${s.finale ? '<small>dei turni svizzeri</small>' : `<small>dopo il turno ${s.dopo}</small>`}</h2>
+      <table><thead><tr><th></th><th>Atleta</th><th class="n">Punti</th><th class="n">${Engine.ammettePareggio(T.cfg.bestOf) ? 'V-N-P' : 'V-P'}</th><th class="n">Set</th></tr></thead><tbody>
+      ${s.lista.map(c => `<tr><td class="pos">${c.pos}</td><td><span class="nm">${avatar(profili[c.id]?.avatar, nomeDi(c.id), Math.round(innerWidth * .024))}${esc(nome(c.id))}${profili[c.id]?.nickname ? `<small>${esc(nomeDi(c.id))}</small>` : ''}</span></td><td class="n"><b>${fmt(c.punti)}</b></td><td class="n">${c.vittorie}-${Engine.ammettePareggio(T.cfg.bestOf) ? c.pareggi + '-' : ''}${c.sconfitte}</td><td class="n">${c.setV}-${c.setP}</td></tr>`).join('')}
+      </tbody></table>`;
+  }
+  $('piede').innerHTML = `${s.tipo === 'attesa' ? '' : Comune.qrSvg(url(), 120)}<span>${s.tipo === 'attesa' ? '' : `Turni, classifica e profilo sul telefono: <b>${esc(url().replace(/^https?:\/\//, ''))}</b>`}</span><span class="dots">${sc.length > 1 ? sc.map((_, i) => `<i class="${i === pagina ? 'on' : ''}"></i>`).join('') : ''}</span>`;
+}
+
+function avanti() { pagina++; mostra(); }
+function orologio() { $('ora').textContent = new Date().toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }); }
+orologio(); setInterval(orologio, 10000);
+timer = setInterval(avanti, SECONDI * 1000);
+addEventListener('resize', mostra);
+addEventListener('keydown', e => { if (e.key === 'ArrowRight' || e.key === ' ') { clearInterval(timer); timer = setInterval(avanti, SECONDI * 1000); avanti(); } });
+$('fs').addEventListener('click', () => document.documentElement.requestFullscreen?.());
+
+carica();
+if (sb && ID) {
+  sb.channel('schermo-' + ID)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'tornei', filter: `id=eq.${ID}` }, p => { if (p.new?.dati) { const prima = T?.turni.length; T = p.new.dati; if (T.turni.length !== prima) pagina = 0; mostra(); } })
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'profili', filter: `torneo_id=eq.${ID}` }, p => { if (p.new?.atleta_id) profili[p.new.atleta_id] = p.new; })
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'presenze', filter: `torneo_id=eq.${ID}` }, p => { if (p.new?.atleta_id) presenze[p.new.atleta_id] = true; })
+    .subscribe();
+  setInterval(carica, 60000);
+}
+}
+</script>
+</body>
+</html>

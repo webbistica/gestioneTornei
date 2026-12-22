@@ -85,10 +85,16 @@ section[hidden]{display:none}
 .pzg span{font-size:13px;color:var(--mut);width:22px}
 .pzg input{width:54px;min-height:40px;text-align:center;padding:4px}
 .err{color:var(--bad);font-size:14px;margin:6px 0 0;min-height:0}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.qual{margin:8px 0 0;padding-left:26px}.qual li{padding:2px 0}
+.dfin{display:grid;gap:8px}.dfR{display:flex;justify-content:space-between;align-items:center;gap:12px}
+tr.premio td{background:light-dark(#fff4e8,#2a1f12)}
+table.cats input{width:100%;min-width:90px}
 .note{font-size:14px;color:var(--mut)}
 .byec{border:2px dashed var(--line);border-radius:14px;padding:14px;display:grid;gap:4px;align-content:center}
 .byec b{font-family:"Barlow Semi Condensed",sans-serif;font-size:22px}
 .bar{z-index:5;position:relative;background:var(--bg);border-top:1px solid var(--line);margin-top:20px;padding:12px 0}
+.okci{color:var(--ok,#1e8e4f);font-weight:600;white-space:nowrap}
 .warn{background:light-dark(#fff1e8,#3a1d0c);border-left:4px solid var(--acc);padding:10px 14px;border-radius:6px;margin:12px 0}
 .prop{background:light-dark(#fff1e8,#3a1d0c);border-left:4px solid var(--acc);padding:8px 12px;border-radius:6px;margin-top:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
 .prop b{font-variant-numeric:tabular-nums}.prop small{display:block;color:var(--mut)}
@@ -183,6 +189,7 @@ dialog h3{font-size:26px;margin-bottom:8px}
     <nav role="tablist">
       <button role="tab" data-tab="turni" aria-selected="true">Turni</button>
       <button role="tab" data-tab="classifica" aria-selected="false">Classifica</button>
+      <button role="tab" data-tab="finale" aria-selected="false" hidden>Fase finale</button>
       <button role="tab" data-tab="atleti" aria-selected="false">Atleti</button>
       <button role="tab" data-tab="impostazioni" aria-selected="false">Impostazioni</button>
       <button role="tab" data-tab="online" aria-selected="false">Online</button>
@@ -196,6 +203,7 @@ dialog h3{font-size:26px;margin-bottom:8px}
 
     <section id="v-turni"></section>
     <section id="v-classifica" hidden></section>
+    <section id="v-finale" hidden></section>
 
     <section id="v-atleti" hidden>
       <div class="panel">
@@ -243,6 +251,15 @@ dialog h3{font-size:26px;margin-bottom:8px}
         </div>
         <p class="note" id="consiglioTurni"></p>
       </div>
+      <h3 style="font-size:24px;margin:8px 0 10px">Orari</h3>
+      <div class="panel">
+        <div class="form">
+          <label>Ora di inizio del 1° turno<input id="cOra" type="time"></label>
+          <label>Minuti per partita (media)<input id="cMinP" type="number" min="1" max="180"></label>
+          <label>Minuti di pausa tra i turni<input id="cMinPausa" type="number" min="0" max="120"></label>
+        </div>
+        <p class="note" id="notaOrari"></p>
+      </div>
       <h3 style="font-size:24px;margin:8px 0 10px">Punteggi</h3>
       <div class="panel">
         <div class="form">
@@ -252,6 +269,7 @@ dialog h3{font-size:26px;margin-bottom:8px}
           <label>Punti extra per ogni set vinto<input id="cPSet" type="number" step="0.1" min="0"></label>
           <label>Punti per il bye<input id="cPBye" type="number" step="0.5"></label>
           <label>Punti a chi perde a forfait<input id="cPF" type="number" step="0.5"></label>
+          <label>Punti per turno saltato da chi si iscrive in ritardo<input id="cPTar" type="number" step="0.5" min="0"></label>
         </div>
         <p class="note" id="notaPareggio"></p>
         <p class="note">Con “punti extra per set” a 0 contano solo vittorie e sconfitte. Ad esempio con 2 per vittoria, 1 per sconfitta e 0 per set si ha il classico 2-1.</p>
@@ -266,6 +284,27 @@ dialog h3{font-size:26px;margin-bottom:8px}
           <label>4° spareggio<select id="cSp3" class="sp"></select></label>
         </div>
         <p class="note">A parità di tutti gli spareggi decide il ranking iniziale. Chi è senza ranking FITeT entra in coda all'ordine di partenza, nell'ordine di iscrizione.</p>
+        <div class="form" style="margin-top:14px">
+          <label>Evita la stessa società<select id="cSoc"><option value="0">No</option><option value="1">Nel 1° turno</option><option value="2">Nei primi 2 turni</option><option value="3">Nei primi 3 turni</option><option value="99">In tutti i turni</option></select></label>
+          <label>Turni accelerati<select id="cAcc"><option value="0">Nessuno</option><option value="1">Il 1° turno</option><option value="2">I primi 2 turni</option><option value="3">I primi 3 turni</option><option value="4">I primi 4 turni</option></select></label>
+        </div>
+        <p class="note" id="notaFormula"></p>
+      </div>
+      <h3 style="font-size:24px;margin:8px 0 10px">Categorie e premi</h3>
+      <div class="panel">
+        <p class="note" style="margin-top:0">Dividi gli iscritti in categorie (per esempio per fasce di punti FITeT o di età): ognuna ha la sua classifica, ricavata da quella assoluta, e il numero di premiati che decidi tu. Ogni atleta sta in una sola categoria; la scegli nella scheda Atleti o con il tasto qui sotto, che usa le fasce.</p>
+        <div id="categorie"></div>
+        <div class="row" style="margin-top:10px"><button type="button" id="btnCat">Aggiungi categoria</button><button type="button" id="btnCatAuto">Assegna gli atleti secondo le fasce</button></div>
+      </div>
+      <h3 style="font-size:24px;margin:8px 0 10px">Fase finale</h3>
+      <div class="panel">
+        <div class="form">
+          <label>Qualificati al tabellone<select id="cFin"><option value="0">No</option><option value="2">Finale tra i primi 2</option><option value="4">Primi 4 classificati</option><option value="8">Primi 8 classificati</option><option value="16">Primi 16 classificati</option><option value="32">Primi 32 classificati</option></select></label>
+          <label>Partite al meglio di<select id="cFinBo"><option value="3">3 set</option><option value="5">5 set</option><option value="7">7 set</option></select></label>
+          <label>Consolation<select id="cCons"><option value="">No</option><option value="non">Per chi non si qualifica (posizioni successive)</option><option value="perdenti">Per chi perde il primo incontro del tabellone</option></select></label>
+          <label class="check" style="align-self:end"><input type="checkbox" id="cTerzo"> <span>Finale per il 3° posto</span></label>
+        </div>
+        <p class="note" id="notaFinale"></p>
       </div>
       <h3 style="font-size:24px;margin:8px 0 10px">Come vengono fatti gli accoppiamenti</h3>
       <ol class="steps">
@@ -357,6 +396,7 @@ let sessione = null, timerPub = null, pubblicando = false;
 function stato(msg) { $('sync').textContent = msg; }
 
 function T() { return S.tornei[S.corrente]; }
+const oraBreve = ms => new Date(ms).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
 const ora = () => new Date().toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
 function salva(t = T()) {
   if (!t) return;
@@ -573,7 +613,30 @@ async function avviaOnline() {
     else (proposte[r.torneo_id] = proposte[r.torneo_id] || {})[r.match_id] = r;
     dopoProposte();
   }).subscribe();
-  setInterval(() => { if (sessione && !document.hidden) { caricaProposte(); if (cloudOk) caricaCloud(); } }, 60000);
+  sb.channel('presenze').on('postgres_changes', { event: '*', schema: 'public', table: 'presenze' }, p => {
+    const r = p.new?.torneo_id ? p.new : p.old;
+    if (!r?.torneo_id || !S.tornei[r.torneo_id]) return;
+    const m = presenze[r.torneo_id] = presenze[r.torneo_id] || {};
+    if (p.eventType === 'DELETE') delete m[r.atleta_id];
+    else {
+      m[r.atleta_id] = r.quando;
+      const a = S.tornei[r.torneo_id].atleti.find(x => x.id === r.atleta_id);
+      if (a?.assente) { delete a.assente; salva(S.tornei[r.torneo_id]); }   // arrivato dopo essere stato segnato assente
+    }
+    if (vista === 'atleti' && r.torneo_id === S.corrente && !document.activeElement?.closest?.('#listaAtleti input, #listaAtleti select')) renderAtleti();
+  }).subscribe();
+  setInterval(() => { if (sessione && !document.hidden) { caricaProposte(); if (cloudOk) caricaCloud(); if (vista === 'atleti') caricaPresenze(); } }, 60000);
+}
+
+/* ---------- Check-in: i giocatori confermano la presenza dal telefono ---------- */
+const presenze = {};   // torneo_id -> atleta_id -> ora (ISO)
+async function caricaPresenze() {
+  const t = T();
+  if (!sb || !sessione || !t?.online) return;
+  const { data, error } = await sb.from('presenze').select('atleta_id,quando').eq('torneo_id', t.id);
+  if (error) return;
+  presenze[t.id] = Object.fromEntries(data.map(r => [r.atleta_id, r.quando]));
+  if (vista === 'atleti' && !document.activeElement?.closest?.('#listaAtleti input, #listaAtleti select')) renderAtleti();
 }
 
 /* ---------- Risultati proposti dai giocatori (da approvare) ---------- */
@@ -690,7 +753,8 @@ function renderTurni() {
     azioni = `<button class="pri" data-act="genera" ${puoGenerare ? '' : 'disabled'}>Genera turno ${n + 1}</button>`;
     if (!ultimoCompleto) azioni += `<span class="note">Inserisci tutti i risultati del turno ${n} per generare il successivo.</span>`;
     else if (assentiProssimo.length) azioni += `<span class="note">Assenti nel prossimo turno: ${assentiProssimo.map(a => esc(a.nome)).join(', ')}</span>`;
-  } else azioni = `<span class="note"><b>Torneo concluso</b> dopo ${n} turni. Per giocarne altri aumenta il numero di turni nelle impostazioni.</span>`;
+  } else if (t.cfg.finale && ultimoCompleto) azioni = `<span class="note"><b>Turni svizzeri conclusi</b> dopo ${n} turni.</span><button class="pri" data-act="vaiFinale">${t.finale ? 'Vai alla fase finale' : 'Crea il tabellone della fase finale'}</button>`;
+  else azioni = `<span class="note"><b>Torneo concluso</b> dopo ${n} turni. Per giocarne altri aumenta il numero di turni nelle impostazioni.</span>`;
   if (n) azioni += `<button data-act="annulla" style="margin-left:auto">Annulla ultimo turno</button>`;
 
   if (!n) {
@@ -713,7 +777,7 @@ function renderTurni() {
     const setOpz = side => ['', ...Array.from({ length: need + 1 }, (_, i) => i)].map(v => opz(v, m.ris && !wo && v !== '' && m.ris[side] === v)).join('');
     const gioc = (id, lato) => `<div class="pl ${lato} ${e && e.vincitore === lato ? 'w' : ''}"><span class="nm">${esc(nomeDi(t, id))}</span><small>#${(seed[id] ?? 0) + 1} · ${fmt(st[id]?.punti ?? 0)} pt</small></div>`;
     return `<article class="m ${m.ris ? 'ok' : ''}" data-m="${esc(m.id)}">
-      <div class="mh"><b>Tavolo ${m.tavolo}</b><span>${m.batteria > 1 ? `batteria ${m.batteria}` : (r.abbinamenti.length > t.cfg.tavoli ? 'batteria 1' : '')}${m.ripetuto ? ' · incontro ripetuto' : ''}</span></div>
+      <div class="mh"><b>Tavolo ${m.tavolo}</b><span>${m.batteria > 1 ? `batteria ${m.batteria}` : (r.abbinamenti.length > t.cfg.tavoli ? 'batteria 1' : '')}${m.ripetuto ? ' · incontro ripetuto' : ''}${m.stessaSocieta ? ' · stessa società' : ''}</span></div>
       <div class="tbl">${gioc(m.a, 'a')}<i class="net"></i>${gioc(m.b, 'b')}</div>
       ${boxProposta(t, m)}
       <div class="rs">
@@ -761,7 +825,7 @@ function renderTurni() {
     <p class="sub">${fatti} di ${r.abbinamenti.length} risultati inseriti${nProposte(t) ? ` · <b>${nProposte(t)} ${nProposte(t) === 1 ? 'risultato proposto' : 'risultati proposti'} dai giocatori da approvare</b>` : ''}${batterie > 1 ? ` · ${batterie} batterie su ${t.cfg.tavoli} tavoli` : ''}${turnoVisto < n ? ' · modificare un risultato qui aggiorna la classifica ma non gli accoppiamenti già fatti' : ''}</p>
     ${r.avvisi?.length ? `<div class="warn">${r.avvisi.map(esc).join('<br>')}</div>` : ''}
     ${corpo.replace('__BYE__', bye + ass)}${vistaTurni === 'lista' ? `<div class="grid" style="margin-top:12px">${bye}${ass}</div>` : ''}
-    <div class="row" style="margin-top:12px"><button data-act="tavoli">Riassegna i tavoli di questo turno</button></div>
+    <div class="row" style="margin-top:12px"><button data-act="msgTurno">Copia messaggio del turno</button><button data-act="tavoli">Riassegna i tavoli di questo turno</button>${orarioTurni(t, turnoVisto)}</div>
     <div class="bar row">${azioni}</div>`;
 }
 
@@ -779,20 +843,29 @@ function renderClassifica() {
     if (!s) return '';
     if (s.tipo === 'bye') return `<span class="cx">bye</span>`;
     if (s.tipo === 'assente') return `<span class="cx">ass.</span>`;
+    if (s.tipo === 'tardivo') return `<span class="cx" title="Non ancora iscritto">—</span>`;
     if (s.tipo === 'attesa') return `<span class="cx">#${seed[s.avv] + 1} …</span>`;
     if (s.tipo === 'wo2') return `<span class="cx">#${seed[s.avv] + 1} f/f</span>`;
     return `<span class="cx ${s.tipo}" title="${s.tipo === 'V' ? 'Vinta' : s.tipo === 'N' ? 'Pareggiata' : 'Persa'} contro ${esc(nomeDi(t, s.avv))}${s.parziali ? ` (${esc(s.parziali)})` : ''}">${s.tipo} #${seed[s.avv] + 1} ${s.wo ? 'forfait' : s.set}</span>`;
   };
   const opzFino = Array.from({ length: n }, (_, i) => `<option value="${i + 1}" ${i + 1 === fino ? 'selected' : ''}>dopo il turno ${i + 1}</option>`).join('');
   const testa = `<tr><th class="n">Pos</th><th>Atleta</th><th class="n">#</th><th class="n">Ranking</th><th class="n">Punti</th>${crit.map(c => `<th class="n" title="${esc(Engine.SPAREGGI[c])}">${esc(Engine.SIGLE[c])}</th>`).join('')}<th class="n">${conPari ? 'V-N-P' : 'V-P'}</th><th class="n">Set</th>${Array.from({ length: fino }, (_, i) => `<th>T${i + 1}</th>`).join('')}</tr>`;
-  const righe = cl.map(c => {
+  const cats = (t.categorie || []).filter(c => t.atleti.some(a => a.cat === c.id));
+  let catSel = el.dataset.cat || '';
+  if (catSel && !cats.some(c => c.id === catSel)) catSel = '';
+  const cat = cats.find(c => c.id === catSel);
+  const visti = cat ? cl.filter(c => atl[c.id].cat === cat.id && atl[c.id].stato !== 'ritirato') : cl;
+  const premi = cat ? (cat.premi ?? 3) : 0;
+  const righe = visti.map((c, i) => {
     const a = atl[c.id];
-    return `<tr class="${a.stato === 'ritirato' ? 'rit' : ''}"><td class="n pos">${c.pos}</td><td><b>${esc(a.nome)}</b>${a.stato === 'ritirato' ? ' (ritirato)' : ''}<span class="soc">${esc(a.societa || '')}</span></td>
+    const pos = cat ? i + 1 : c.pos;
+    return `<tr class="${a.stato === 'ritirato' ? 'rit' : ''}${pos <= premi && n ? ' premio' : ''}"><td class="n pos">${pos <= premi && n ? '🏆 ' : ''}${pos}${cat ? `<small style="display:block;font-weight:400;color:var(--mut);font-size:11px">${c.pos}° ass.</small>` : ''}</td><td><b>${esc(a.nome)}</b>${a.stato === 'ritirato' ? ' (ritirato)' : ''}<span class="soc">${esc(a.societa || '')}${!cat && a.cat && nomeCat(t, a.cat) ? ` · ${esc(nomeCat(t, a.cat))}` : ''}</span></td>
       <td class="n">${c.seed}</td><td class="n">${Engine.haRanking(a) ? esc(a.ranking) : '—'}</td><td class="n pt">${fmt(c.punti)}</td>
       ${(c.spareggi || []).map(v => `<td class="n">${fmt(v)}</td>`).join('')}<td class="n">${conPari ? `${c.vittorie}-${c.pareggi}-${c.sconfitte}` : `${c.vittorie}-${c.sconfitte}`}</td><td class="n">${c.setV}-${c.setP}</td>
       ${Array.from({ length: fino }, (_, i) => `<td>${cella(c.storia.find(s => s.turno === i + 1))}</td>`).join('')}</tr>`;
   }).join('');
-  const testaPodio = cl.slice(0, 3).map(c => esc(atl[c.id].nome));
+  const testaPodio = visti.slice(0, 3).map(c => esc(atl[c.id].nome));
+  const selCat = cats.length ? `<select id="selCat" aria-label="Categoria"><option value="">Classifica assoluta</option>${cats.map(c => `<option value="${esc(c.id)}" ${c.id === catSel ? 'selected' : ''}>${esc(c.nome)}</option>`).join('')}</select>` : '';
   const vis = n ? (el.dataset.vistaCl || 'tabella') : 'tabella';
   const scelta = `<div class="vist" role="group" aria-label="Vista"><button data-vis="tabella" aria-pressed="${vis === 'tabella'}">Tabella</button><button data-vis="andamento" aria-pressed="${vis === 'andamento'}">Andamento</button></div>`;
   if (vis === 'andamento') {
@@ -802,9 +875,9 @@ function renderClassifica() {
     return;
   }
   el.innerHTML = `<div class="row sp">
-      <div><h2 class="head2" style="margin-top:0">${n ? `${testaPodio[0]} in testa con ${fmt(cl[0].punti)} punti` : 'Classifica'}</h2>
-      <p class="sub">${n ? `Seguono ${testaPodio.slice(1).join(' e ')}. Spareggi nell'ordine: ${crit.map(c => Engine.SPAREGGI[c]).join(', ') || 'nessuno'}, poi ranking iniziale.` : 'La classifica si riempie dopo il primo turno.'}</p></div>
-      <div class="row">${n ? scelta : ''}${n ? `<select id="selFino" aria-label="Classifica dopo il turno">${opzFino}</select>` : ''}<button data-act="csv">Scarica CSV</button><button data-act="copia">Copia</button></div>
+      <div><h2 class="head2" style="margin-top:0">${cat ? `${esc(cat.nome)}: ` : ''}${n && visti.length ? `${testaPodio[0]} in testa con ${fmt(visti[0].punti)} punti` : 'Classifica'}</h2>
+      <p class="sub">${cat ? `${visti.length} atleti in categoria${premi ? `, ${premi} premiati (🏆)` : ''}. La posizione viene dalla classifica assoluta. ` : ''}${n ? `${visti.length > 1 ? `Seguono ${testaPodio.slice(1).join(' e ')}. ` : ''}Spareggi nell'ordine: ${crit.map(c => Engine.SPAREGGI[c]).join(', ') || 'nessuno'}, poi ranking iniziale.` : 'La classifica si riempie dopo il primo turno.'}</p></div>
+      <div class="row">${selCat}${n ? scelta : ''}${n ? `<select id="selFino" aria-label="Classifica dopo il turno">${opzFino}</select>` : ''}<button data-act="csv">Scarica CSV</button><button data-act="copia">Copia</button></div>
     </div>
     <div class="scroll"><table class="cl" id="tabClassifica"><thead>${testa}</thead><tbody>${righe}</tbody></table></div>
     ${crit.some(c => c === 'diffpunti' || c === 'puntifatti') && cl.some(c => c.senzaParziali) ? `<p class="note"><b>Attenzione:</b> ${cl.reduce((t, c) => t + c.senzaParziali, 0) / 2} partite non hanno i punteggi dei set, quindi non entrano nella differenza punti. I forfait contano come ${t.cfg.puntiSet || 11}-0 in ogni set.</p>` : ''}
@@ -817,15 +890,25 @@ function renderAtleti() {
   const ordine = [...t.atleti].sort((a, b) => seed[a.id] - seed[b.id]);
   const senza = t.atleti.filter(a => !Engine.haRanking(a)).length;
   if (!t.atleti.length) { $('listaAtleti').innerHTML = `<div class="empty">Nessun atleta iscritto. Aggiungili qui sopra, uno alla volta o incollando un elenco.</div>`; return; }
+  const ci = t.online ? (presenze[t.id] || {}) : null;
+  const cats = t.categorie || [];
+  const attivi = t.atleti.filter(a => a.stato !== 'ritirato');
+  const senzaCi = ci ? attivi.filter(a => !ci[a.id] && !a.assente) : [];
+  const boxCi = ci ? `<div class="panel ci"><div class="row sp" style="align-items:center"><div><b>Check-in: ${attivi.filter(a => ci[a.id]).length} di ${attivi.length} presenti</b>
+      <p class="note" style="margin:4px 0 0">I giocatori confermano la presenza dalla pagina pubblica, nella scheda Profilo, con il loro codice. Puoi segnare presente o assente anche tu con la spunta “Presente”.</p></div>
+      ${!t.turni.length && senzaCi.length ? `<button data-act="assentiCi">Segna assenti i ${senzaCi.length} senza check-in</button>` : ''}</div></div>` : '';
   $('listaAtleti').innerHTML = `<div class="row sp"><h2 class="head2" style="margin:0">${t.atleti.length} iscritti</h2><div class="row"><span class="note">${t.atleti.length - senza} con ranking FITeT, ${senza} senza</span><button data-act="aggFitet">Aggiorna punti e società da FITeT</button></div></div>
-    <p class="sub">Ordinati per testa di serie. Togli la spunta “Presente” a chi salta il prossimo turno; “Ritirato” lo esclude dagli accoppiamenti successivi.</p>
-    <div class="scroll"><table class="at stack"><thead><tr><th class="n">#</th><th>Nome</th><th>Società</th><th>Ranking</th><th>Stato</th><th>Presente</th><th></th></tr></thead><tbody>
+    ${boxCi}
+    <p class="sub">Ordinati per testa di serie. Togli la spunta “Presente” a chi salta il prossimo turno; “Ritirato” lo esclude dagli accoppiamenti successivi.${t.turni.length ? ` Chi si iscrive ora entra dal turno ${t.turni.length + 1} e per i turni saltati riceve ${fmt(t.cfg.pTardivo || 0)} punti (si cambia in Impostazioni).` : ''}</p>
+    <div class="scroll"><table class="at stack"><thead><tr><th class="n">#</th><th>Nome</th><th>Società</th><th>Ranking</th>${cats.length ? '<th>Categoria</th>' : ''}<th>Stato</th><th>Presente</th>${ci ? '<th>Check-in</th>' : ''}<th></th></tr></thead><tbody>
     ${ordine.map(a => `<tr data-a="${esc(a.id)}"><td class="n"><b>${seed[a.id] + 1}</b></td>
       <td><input id="n-${esc(a.id)}" data-f="nome" value="${esc(a.nome)}" aria-label="Nome"></td>
       <td><input id="s-${esc(a.id)}" data-f="societa" value="${esc(a.societa || '')}" aria-label="Società"></td>
       <td><input id="r-${esc(a.id)}" class="rk" data-f="ranking" type="number" value="${Engine.haRanking(a) ? esc(a.ranking) : ''}" placeholder="—" aria-label="Ranking FITeT"></td>
+      ${cats.length ? `<td><select id="ka-${esc(a.id)}" data-f="cat" aria-label="Categoria"><option value="">—</option>${cats.map(c => `<option value="${esc(c.id)}" ${a.cat === c.id ? 'selected' : ''}>${esc(c.nome)}</option>`).join('')}</select>${a.anno ? `<small class="note" style="display:block">nato nel ${a.anno}</small>` : ''}</td>` : ''}
       <td><select id="st-${esc(a.id)}" data-f="stato" aria-label="Stato"><option value="attivo">Attivo</option><option value="ritirato" ${a.stato === 'ritirato' ? 'selected' : ''}>Ritirato</option></select></td>
-      <td><label class="check"><input id="p-${esc(a.id)}" type="checkbox" data-f="presente" ${a.assente ? '' : 'checked'} ${a.stato === 'ritirato' ? 'disabled' : ''}> <span>prossimo turno</span></label></td>
+      <td><label class="check"><input id="p-${esc(a.id)}" type="checkbox" data-f="presente" ${a.assente ? '' : 'checked'} ${a.stato === 'ritirato' ? 'disabled' : ''}> <span>prossimo turno</span></label>${a.daTurno > 1 ? `<small class="note" style="display:block">entra dal turno ${a.daTurno}</small>` : ''}</td>
+      ${ci ? `<td>${ci[a.id] ? `<span class="okci">✓ ${oraBreve(ci[a.id])}</span>` : '<span class="note">—</span>'}</td>` : ''}
       <td>${usato(t, a.id) ? '' : `<button class="del" data-act="togli">Elimina</button>`}</td></tr>`).join('')}
     </tbody></table></div>`;
 }
@@ -838,28 +921,164 @@ function renderImpostazioni() {
   $('cPV').value = c.pV; $('cPN').value = c.pN ?? 0.5; $('cPS').value = c.pS;
   const pari = Engine.ammettePareggio(c.bestOf);
   $('lPN').hidden = !pari;
-  $('notaPareggio').textContent = pari ? `Con ${c.bestOf} set si giocano tutti i set: vince chi ne vince ${Engine.setPerVincere(c.bestOf)}, a ${c.bestOf / 2}-${c.bestOf / 2} è pareggio. Di solito si danno più punti alla vittoria e meno al pareggio, ad esempio 3, 1 e 0.` : ''; $('cPSet').value = c.pSet; $('cPBye').value = c.pBye; $('cPF').value = c.pForfait;
+  $('notaPareggio').textContent = pari ? `Con ${c.bestOf} set si giocano tutti i set: vince chi ne vince ${Engine.setPerVincere(c.bestOf)}, a ${c.bestOf / 2}-${c.bestOf / 2} è pareggio. Di solito si danno più punti alla vittoria e meno al pareggio, ad esempio 3, 1 e 0.` : ''; $('cPSet').value = c.pSet; $('cPBye').value = c.pBye; $('cPF').value = c.pForfait; $('cPTar').value = c.pTardivo ?? 0;
+  $('cOra').value = c.oraInizio || ''; $('cMinP').value = c.minPartita ?? 20; $('cMinPausa').value = c.minPausa ?? 5;
+  const or = Engine.orari(t);
+  $('notaOrari').textContent = or.length ? 'Programma previsto: ' + or.map(o => `T${o.turno} ${oraBreve(o.ora)}`).join(' · ') + '. Si aggiorna da solo con l\'ora reale di ogni turno ed è visibile anche ai giocatori.' : 'Con l\'ora di inizio la pagina calcola l\'orario previsto di ogni turno (partite per tavolo × minuti per partita + pausa) e lo mostra anche ai giocatori.';
   $('cRank').value = c.rankingOrdine;
   const opz = '<option value="">— nessuno —</option>' + Object.entries(Engine.SPAREGGI).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
   for (let i = 0; i < 4; i++) { const s = $('cSp' + i); s.innerHTML = opz; s.value = c.spareggi[i] || ''; }
+  $('cSoc').value = String(c.evitaSocieta || 0); if (!$('cSoc').value) $('cSoc').value = '99';
+  $('cAcc').value = String(c.accelerati || 0);
+  $('notaFormula').textContent = [c.evitaSocieta ? 'Stessa società: gli accoppiamenti la evitano se possono farlo senza mettere di fronte giocatori con punteggi diversi; se è inevitabile la partita viene segnata.' : '',
+    c.accelerati ? `Turni accelerati: nei primi ${c.accelerati} turni la metà alta del ranking parte con un punto virtuale (mezzo punto nella seconda metà dei turni accelerati), così i più forti si incontrano subito tra loro. Il punto vale solo per gli accoppiamenti, non in classifica. Utile con molti iscritti e pochi turni; servono almeno 8 atleti.` : ''].filter(Boolean).join(' ');
+  $('cFin').value = String(c.finale || 0); $('cFinBo').value = String(Engine.bestOfFinale(c)); $('cCons').value = c.consolation || ''; $('cTerzo').checked = !!c.terzoPosto;
+  ['cFinBo', 'cCons', 'cTerzo'].forEach(id => { $(id).disabled = !c.finale; });
+  $('notaFinale').textContent = c.finale ? `Finiti i ${c.turni} turni svizzeri, nella scheda “Fase finale” crei il tabellone con i primi ${c.finale} della classifica: 1° contro ultimo qualificato, 2° contro penultimo e così via, con 1° e 2° in due metà diverse.${c.consolation === 'non' ? ` La consolation è un secondo tabellone con i classificati dal ${c.finale + 1}° al ${c.finale * 2}° posto.` : c.consolation === 'perdenti' ? ' Nella consolation finisce chi perde il primo incontro del tabellone principale.' : ''}` : 'Dopo i turni svizzeri puoi giocare un tabellone a eliminazione diretta tra i primi classificati, con eventuale consolation.';
+  renderCategorie();
   const N = t.atleti.filter(a => a.stato !== 'ritirato').length;
   $('consiglioTurni').textContent = N > 1 ? `Con ${N} atleti servono almeno ${Math.ceil(Math.log2(N))} turni per avere un solo vincitore a punteggio pieno; il massimo senza ripetere incontri è ${N - 1}. Con ${c.tavoli} tavoli si giocano ${Math.min(c.tavoli, Math.floor(N / 2))} partite alla volta${Math.floor(N / 2) > c.tavoli ? `, quindi ${Math.ceil(Math.floor(N / 2) / c.tavoli)} batterie per turno` : ''}.` : '';
 }
+
+/* ---------- Fase finale ---------- */
+const conFinale = t => !!(t.cfg.finale || t.finale);
+function renderNav() { document.querySelector('nav [data-tab=finale]').hidden = !conFinale(T()); }
+function svizzeroFinito(t) { return t.turni.length >= t.cfg.turni && Engine.turnoCompleto(t.turni[t.turni.length - 1]); }
+function renderFinale() {
+  const t = T(), el = $('v-finale'), c = t.cfg;
+  if (!t.finale) {
+    const K = c.finale | 0;
+    const cl = Engine.classifica(t).filter(x => t.atleti.find(a => a.id === x.id)?.stato !== 'ritirato');
+    const fatto = t.turni.length && svizzeroFinito(t);
+    const lista = cl.slice(0, K).map((x, i) => `<li>${esc(nomeDi(t, x.id))} <span class="note">${fmt(x.punti)} pt</span></li>`).join('');
+    const cons = c.consolation === 'non' ? cl.slice(K, 2 * K) : [];
+    el.innerHTML = `<h2 class="head2" style="margin-top:0">Fase finale</h2>
+      <p class="sub">${K ? `Tabellone a eliminazione diretta con i primi ${K} della classifica, partite al meglio di ${Engine.bestOfFinale(c)} set${c.terzoPosto ? ', finale per il 3° posto' : ''}${c.consolation === 'non' ? `, consolation per i classificati dal ${K + 1}° al ${2 * K}°` : c.consolation === 'perdenti' ? ', consolation per chi perde il primo incontro' : ''}. Si cambia in Impostazioni.` : 'Scegli in Impostazioni quanti atleti si qualificano.'}</p>
+      ${t.turni.length ? `<div class="grid2"><div class="panel"><b>${fatto ? 'Qualificati' : 'Qualificati se la classifica restasse questa'}</b><ol class="qual">${lista}</ol></div>${cons.length ? `<div class="panel"><b>Consolation</b><ol class="qual" start="${K + 1}">${cons.map(x => `<li>${esc(nomeDi(t, x.id))} <span class="note">${fmt(x.punti)} pt</span></li>`).join('')}</ol></div>` : ''}</div>` : ''}
+      <div class="row" style="margin-top:14px"><button class="pri" data-act="creaFinale" ${K && t.turni.length ? '' : 'disabled'}>Crea il tabellone</button>
+      ${t.turni.length && !fatto ? `<span class="note">I turni svizzeri non sono finiti (${t.turni.length} di ${c.turni}${Engine.turnoCompleto(t.turni[t.turni.length - 1]) ? '' : ', mancano risultati'}): puoi creare il tabellone lo stesso, chiederò conferma.</span>` : ''}</div>`;
+    return;
+  }
+  const pronte = Engine.partiteFinale(t).filter(x => x.m.a && x.m.b && !x.m.ris);
+  const pod = Engine.podioFinale(t);
+  el.innerHTML = `<div class="row sp"><div><h2 class="head2" style="margin-top:0">${pod ? `Vince ${esc(nomeDi(t, pod.primo))}` : 'Fase finale'}</h2>
+      <p class="sub">Partite al meglio di ${Engine.bestOfFinale(c)} set. Clicca una partita per inserire o correggere il risultato: il vincitore passa da solo al turno dopo. ${pronte.length ? `<b>${pronte.length} ${pronte.length === 1 ? 'partita da giocare' : 'partite da giocare'}</b> (bordo arancione), con i tavoli assegnati man mano che si liberano.` : pod ? 'Tutte le partite sono state giocate.' : ''}</p></div>
+      <div class="row"><button data-act="msgFinale">Copia messaggio</button><button class="del" data-act="annullaFinale">Annulla fase finale</button></div></div>
+    ${Comune.tabellone(t, { cliccabile: true, nome: id => nomeDi(t, id) })}`;
+}
+function messaggioFinale(t) {
+  const righe = Engine.partiteFinale(t).filter(x => x.m.a && x.m.b && !x.m.ris).map(x => `${x.m.tavolo ? `Tavolo ${x.m.tavolo}` : 'In attesa'}: ${nomeDi(t, x.m.a)} – ${nomeDi(t, x.m.b)} (${x.tab.id === 'p' ? '' : x.tab.nome + ', '}${x.giro})`);
+  return [`🏓 ${t.nome} · Fase finale`, '', ...(righe.length ? righe : ['Nessuna partita da giocare.']), ...(t.online ? ['', `Tabellone in diretta: ${Comune.urlPubblico(t.id)}`] : [])].join('\n');
+}
+function partitaFinale(t, id) { return Engine.partiteFinale(t).find(x => x.m.id === id); }
+async function risultatoFinale(id, errore = '', bozza = null) {
+  const t = T(), x = partitaFinale(t, id); if (!x) return;
+  const m = x.m, bo = Engine.bestOfFinale(t.cfg), need = Engine.setPerVincere(bo);
+  const tipo = bozza ? bozza.tipo : m.ris?.tipo || 'normale';
+  const pz = bozza ? bozza.pz : m.ris?.parziali || [];
+  const opz = (v, sel) => `<option value="${v}" ${sel ? 'selected' : ''}>${v === '' ? '–' : v}</option>`;
+  const setSel = side => ['', ...Array.from({ length: need + 1 }, (_, i) => i)].map(v => opz(v, bozza ? v !== '' && String(bozza[side]) === String(v) : m.ris && tipo === 'normale' && v !== '' && m.ris[side] === v)).join('');
+  const html = `<p class="note" style="margin-top:0">${esc(x.tab.id === 'p' ? '' : x.tab.nome + ' · ')}${esc(x.giro)}${m.tavolo ? ` · tavolo ${m.tavolo}` : ''} · al meglio di ${bo} set</p>
+    ${errore ? `<p class="err">${esc(errore)}</p>` : ''}
+    <div class="dfin">
+      <div class="dfR"><b>${esc(nomeDi(t, m.a))}</b><select id="fSa" aria-label="Set vinti da ${esc(nomeDi(t, m.a))}">${setSel('sa')}</select></div>
+      <div class="dfR"><b>${esc(nomeDi(t, m.b))}</b><select id="fSb" aria-label="Set vinti da ${esc(nomeDi(t, m.b))}">${setSel('sb')}</select></div>
+    </div>
+    <p class="note" style="margin:12px 0 6px">Punteggi dei set (facoltativi: se li inserisci, i set si contano da soli)</p>
+    <div class="pzg">${Array.from({ length: bo }, (_, i) => { const v = pz[i] || ['', '']; return `<div><span>${i + 1}°</span><input id="fPa${i}" type="number" inputmode="numeric" min="0" value="${esc(v[0])}" aria-label="Set ${i + 1}, punti di ${esc(nomeDi(t, m.a))}"><span style="width:auto">–</span><input id="fPb${i}" type="number" inputmode="numeric" min="0" value="${esc(v[1])}" aria-label="Set ${i + 1}, punti di ${esc(nomeDi(t, m.b))}"></div>`; }).join('')}</div>
+    <label style="margin-top:12px">Esito<select id="fTipo"><option value="normale">Partita giocata</option><option value="wo_b" ${tipo === 'wo_b' ? 'selected' : ''}>Forfait di ${esc(nomeDi(t, m.b))}</option><option value="wo_a" ${tipo === 'wo_a' ? 'selected' : ''}>Forfait di ${esc(nomeDi(t, m.a))}</option></select></label>`;
+  const bott = [{ t: 'Annulla' }, ...(m.ris ? [{ t: 'Cancella risultato', cls: 'del' }] : []), { t: 'Salva', cls: 'pri' }];
+  const k = await chiedi(`${nomeDi(t, m.a)} – ${nomeDi(t, m.b)}`, html, bott);
+  if (k === null || k === 0) return;
+  if (bott[k].t === 'Cancella risultato') { m.ris = null; return dopoFinale(); }
+  const tp = $('fTipo').value;
+  if (tp !== 'normale') { m.ris = { tipo: tp }; return dopoFinale(); }
+  const tutti = Array.from({ length: bo }, (_, i) => [$('fPa' + i).value, $('fPb' + i).value].map(v => v === '' ? '' : +v));
+  const arr = tutti.filter(p => p[0] !== '' || p[1] !== '');
+  let sa = $('fSa').value, sb = $('fSb').value, parz = null;
+  const ancora = msg => risultatoFinale(id, msg, { tipo: tp, pz: tutti, sa, sb });
+  if (arr.length) {
+    if (arr.some(p => p[0] === '' || p[1] === '')) return ancora('Un set ha un solo punteggio.');
+    const r = Engine.analizzaParziali(arr, bo, t.cfg.puntiSet || 11);
+    if (r.errore) return ancora(r.errore);
+    if (!r.finita) return ancora(`${r.sa}-${r.sb} nei set inseriti: la partita non è ancora finita.`);
+    sa = r.sa; sb = r.sb; parz = r.set;
+  }
+  if (sa === '' || sb === '') return ancora('Inserisci i set vinti o i punteggi dei set.');
+  const e = Engine.erroreRisultato(+sa, +sb, bo);
+  if (e) return ancora(e);
+  m.ris = { tipo: 'normale', sa: +sa, sb: +sb, ...(parz ? { parziali: parz } : {}) };
+  dopoFinale();
+}
+function dopoFinale() {
+  const t = T();
+  Engine.propagaFinale(t); Engine.tavoliFinale(t);
+  salva(); renderFinale(); renderTesta();
+}
+
+/* ---------- Categorie ---------- */
+const TIPI_CAT = { '': 'Libera (scegli tu)', punti: 'Punti FITeT', eta: 'Anno di nascita' };
+function renderCategorie() {
+  const t = T(), cats = t.categorie || [];
+  const conta = id => t.atleti.filter(a => a.cat === id).length;
+  $('categorie').innerHTML = cats.length ? `<div class="scroll"><table class="at stack cats"><thead><tr><th>Nome</th><th>Fascia</th><th>Da</th><th>A</th><th>Premiati</th><th>Atleti</th><th></th></tr></thead><tbody>
+    ${cats.map(c => `<tr data-c="${esc(c.id)}">
+      <td><input id="cn-${esc(c.id)}" data-k="nome" value="${esc(c.nome)}" aria-label="Nome della categoria"></td>
+      <td><select id="ct-${esc(c.id)}" data-k="tipo" aria-label="Fascia">${Object.entries(TIPI_CAT).map(([k, v]) => `<option value="${k}" ${(c.tipo || '') === k ? 'selected' : ''}>${v}</option>`).join('')}</select></td>
+      <td><input id="cd-${esc(c.id)}" data-k="da" type="number" value="${esc(c.da ?? '')}" ${c.tipo ? '' : 'disabled'} placeholder="${c.tipo === 'eta' ? 'nati dal' : c.tipo ? 'da punti' : ''}" aria-label="Da"></td>
+      <td><input id="ca-${esc(c.id)}" data-k="a" type="number" value="${esc(c.a ?? '')}" ${c.tipo ? '' : 'disabled'} placeholder="${c.tipo === 'eta' ? 'al' : c.tipo ? 'a punti' : ''}" aria-label="A"></td>
+      <td><input id="cp-${esc(c.id)}" data-k="premi" type="number" min="0" value="${esc(c.premi ?? 3)}" aria-label="Premiati"></td>
+      <td class="n">${conta(c.id)}</td>
+      <td><button class="del" data-act="togliCat" type="button">Elimina</button></td></tr>`).join('')}
+    </tbody></table></div>
+    <p class="note">Esempio per fasce: “Under 1500” con Punti FITeT da vuoto a 1499; “Giovani” con Anno di nascita dal 2008 a vuoto. L'anno di nascita è noto per chi è iscritto dalla classifica FITeT; gli altri li assegni a mano. Chi non ha categoria compare solo nella classifica assoluta.</p>` : '<p class="note">Nessuna categoria: c\'è solo la classifica assoluta.</p>';
+  $('btnCatAuto').hidden = !cats.some(c => c.tipo);
+}
+function inFascia(c, a) {
+  const v = c.tipo === 'punti' ? (Engine.haRanking(a) ? +a.ranking : null) : c.tipo === 'eta' ? (a.anno ? +a.anno : null) : null;
+  if (v === null) return false;
+  if (c.da !== null && c.da !== undefined && c.da !== '' && v < +c.da) return false;
+  if (c.a !== null && c.a !== undefined && c.a !== '' && v > +c.a) return false;
+  return true;
+}
+const nomeCat = (t, id) => (t.categorie || []).find(c => c.id === id)?.nome || '';
 
 function renderTutto() {
   if (!T()) { S.corrente = Object.keys(S.tornei)[0]; }
   renderTesta();
   aggiornaBadge();
+  renderNav();
+  if (vista === 'finale' && !conFinale(T())) vista = 'turni';
   document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === vista)));
-  for (const v of ['turni', 'classifica', 'atleti', 'impostazioni', 'online']) $('v-' + v).hidden = v !== vista;
+  for (const v of ['turni', 'classifica', 'finale', 'atleti', 'impostazioni', 'online']) $('v-' + v).hidden = v !== vista;
+  if (vista === 'finale') renderFinale();
   if (vista === 'turni') renderTurni();
   if (vista === 'classifica') renderClassifica();
-  if (vista === 'atleti') renderAtleti();
+  if (vista === 'atleti') { renderAtleti(); caricaPresenze(); }
   if (vista === 'impostazioni') renderImpostazioni();
   if (vista === 'online') renderOnline();
 }
 
 /* ---------- Azioni ---------- */
+/* Testo pronto per WhatsApp o altre chat: tavoli del turno e link della pagina pubblica. */
+function messaggioTurno(t, k) {
+  const r = t.turni[k - 1];
+  const righe = [...r.abbinamenti].sort((x, y) => (x.batteria - y.batteria) || (x.tavolo - y.tavolo))
+    .map(m => `Tavolo ${m.tavolo}${m.batteria > 1 ? ` (${m.batteria}ª batteria)` : ''}: ${nomeDi(t, m.a)} – ${nomeDi(t, m.b)}${m.ris ? ` ${Engine.esito(m, t.cfg) ? risBreve(m, t) : ''}` : ''}`);
+  const or = Engine.orari(t).find(o => o.turno === k + 1);
+  return [`🏓 ${t.nome} · Turno ${k} di ${t.cfg.turni}`, '', ...righe,
+    ...(r.bye ? [`Riposa: ${nomeDi(t, r.bye)}`] : []),
+    ...(or && k === t.turni.length ? ['', `Prossimo turno previsto verso le ${oraBreve(or.ora)}`] : []),
+    ...(t.online ? ['', `Risultati e classifica in diretta: ${Comune.urlPubblico(t.id)}`] : [])].join('\n');
+}
+const risBreve = (m, t) => { const e = Engine.esito(m, t.cfg); return e.wo ? '(forfait)' : `${e.setA}-${e.setB}`; };
+function orarioTurni(t, k) {
+  const r = t.turni[k - 1], or = Engine.orari(t), dopo = or.find(o => o.turno === k + 1);
+  const pezzi = [];
+  if (r.inizio) pezzi.push(`iniziato alle ${oraBreve(r.inizio)}`);
+  if (dopo && k === t.turni.length) pezzi.push(`prossimo turno previsto verso le ${oraBreve(dopo.ora)}`);
+  return pezzi.length ? `<span class="note" style="margin-left:auto">${pezzi.join(' · ')}</span>` : '';
+}
 async function genera(consentiRipetizioni = false) {
   const t = T();
   const assenti = t.atleti.filter(a => a.stato !== 'ritirato' && a.assente).map(a => a.id);
@@ -873,6 +1092,7 @@ async function genera(consentiRipetizioni = false) {
     return avvisa('Impossibile generare il turno', res.errore);
   }
   if (res.avvisi.length) res.turno.avvisi = res.avvisi;
+  res.turno.inizio = Date.now();
   t.turni.push(res.turno);
   t.atleti.forEach(a => { delete a.assente; });
   turnoVisto = t.turni.length;
@@ -931,7 +1151,9 @@ function aggiungiAtleta(nome, societa, ranking, extra = {}) {
   nome = String(nome || '').trim();
   if (!nome) return false;
   const r = String(ranking ?? '').trim().replace(',', '.');
-  T().atleti.push({ id: uid(), nome, societa: String(societa || '').trim(), ranking: r === '' || isNaN(+r) ? null : +r, stato: 'attivo', ...extra });
+  const t = T();
+  const tardi = t.turni.length ? { daTurno: t.turni.length + 1 } : {};   // iscritto dopo l'inizio: salta i turni già generati
+  t.atleti.push({ id: uid(), nome, societa: String(societa || '').trim(), ranking: r === '' || isNaN(+r) ? null : +r, stato: 'attivo', ...tardi, ...extra });
   return true;
 }
 
@@ -955,7 +1177,8 @@ function trovaPerNome(nome) {
   const m = FIT.filter(f => f.k === k || f.k === inv || f.k.split(' ').sort().join(' ') === k.split(' ').sort().join(' '));
   return m.length === 1 ? m[0] : null;
 }
-const datiFitet = f => ({ nome: titolo(f.nome), societa: f.soc, ranking: f.punti, fitetId: f.fid });
+const annoFitet = f => { const m = String(f.nato || '').match(/(\d{4})$/); return m ? +m[1] : null; };
+const datiFitet = f => ({ nome: titolo(f.nome), societa: f.soc, ranking: f.punti, fitetId: f.fid, anno: annoFitet(f) });
 const fmtPunti = x => x.toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 let fSel = -1, fLista = [];
 function renderRicerca() {
@@ -974,7 +1197,7 @@ function scegliFitet(i) {
   const f = fLista[i]; if (!f) return;
   if (T().atleti.some(a => a.fitetId === f.fid)) return;
   const d = datiFitet(f);
-  aggiungiAtleta(d.nome, d.societa, d.ranking, { fitetId: d.fitetId });
+  aggiungiAtleta(d.nome, d.societa, d.ranking, { fitetId: d.fitetId, ...(d.anno ? { anno: d.anno } : {}) });
   $('fCerca').value = ''; fSel = -1; renderRicerca();
   salva(); renderAtleti(); renderTesta(); $('fCerca').focus();
 }
@@ -991,8 +1214,8 @@ function csvClassifica() {
   const t = T(), cl = Engine.classifica(t), crit = t.cfg.spareggi.filter(c => Engine.SPAREGGI[c]);
   const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
   const atl = Object.fromEntries(t.atleti.map(a => [a.id, a]));
-  const righe = [['Pos', 'Atleta', 'Società', 'Ranking FITeT', 'Punti', ...crit.map(c => Engine.SPAREGGI[c]), 'Vittorie', 'Sconfitte', 'Set vinti', 'Set persi', 'Punti fatti', 'Punti subiti'].map(q).join(';')];
-  for (const c of cl) righe.push([c.pos, atl[c.id].nome, atl[c.id].societa, Engine.haRanking(atl[c.id]) ? atl[c.id].ranking : '', fmt(c.punti), ...(c.spareggi || []).map(fmt), c.vittorie, c.sconfitte, c.setV, c.setP, c.pf, c.ps].map(q).join(';'));
+  const righe = [['Pos', 'Atleta', 'Società', 'Ranking FITeT', ...((t.categorie || []).length ? ['Categoria'] : []), 'Punti', ...crit.map(c => Engine.SPAREGGI[c]), 'Vittorie', 'Sconfitte', 'Set vinti', 'Set persi', 'Punti fatti', 'Punti subiti'].map(q).join(';')];
+  for (const c of cl) righe.push([c.pos, atl[c.id].nome, atl[c.id].societa, Engine.haRanking(atl[c.id]) ? atl[c.id].ranking : '', ...((t.categorie || []).length ? [nomeCat(t, atl[c.id].cat)] : []), fmt(c.punti), ...(c.spareggi || []).map(fmt), c.vittorie, c.sconfitte, c.setV, c.setP, c.pf, c.ps].map(q).join(';'));
   return righe.join('\n');
 }
 
@@ -1008,11 +1231,21 @@ $('v-turni').addEventListener('click', async e => {
   const b = e.target.closest('[data-act]'); if (!b) return;
   const t = T(), act = b.dataset.act;
   if (act === 'vedi') { turnoVisto = +b.dataset.n; renderTurni(); }
+  if (act === 'vaiFinale') { vista = 'finale'; renderTutto(); return; }
   if (act === 'genera') genera();
+  if (act === 'msgTurno') {
+    try { await navigator.clipboard.writeText(messaggioTurno(t, turnoVisto)); const v = b.textContent; b.textContent = 'Copiato'; setTimeout(() => { b.textContent = v; }, 1500); }
+    catch (err) { avvisa('Copia non riuscita', messaggioTurno(t, turnoVisto)); }
+  }
   if (act === 'annulla') {
+    if (t.finale) return avvisa('C\'è la fase finale', 'Il tabellone della fase finale è già stato creato dalla classifica: annullalo prima, nella scheda Fase finale, se vuoi rifare un turno.');
     const k = t.turni.length, conRis = t.turni[k - 1].abbinamenti.filter(m => m.ris).length;
     const ok = await chiedi(`Annullare il turno ${k}?`, `<p>Gli accoppiamenti del turno ${k}${conRis ? ` e i ${conRis} risultati già inseriti` : ''} verranno cancellati. Potrai rigenerarlo subito dopo.</p>`, [{ t: 'Tieni il turno' }, { t: 'Annulla turno', cls: 'pri' }]);
-    if (ok === 1) { const r = t.turni.pop(); for (const m of r.abbinamenti) eliminaProposta(t, m.id); turnoVisto = t.turni.length; salva(); renderTutto(); }
+    if (ok === 1) {
+      const r = t.turni.pop(); for (const m of r.abbinamenti) eliminaProposta(t, m.id);
+      for (const a of t.atleti) if (a.daTurno > t.turni.length + 1) { if (t.turni.length) a.daTurno = t.turni.length + 1; else delete a.daTurno; }
+      turnoVisto = t.turni.length; salva(); renderTutto();
+    }
   }
   if (act === 'approva' || act === 'rifiuta') {
     const card = b.closest('[data-m]'); const m = t.turni[turnoVisto - 1].abbinamenti.find(x => x.id === card.dataset.m);
@@ -1042,8 +1275,34 @@ $('v-turni').addEventListener('change', e => {
   if (e.target.dataset.pz !== undefined) salvaParziali(card); else salvaRisultato(card);
 });
 
+$('v-finale').addEventListener('click', async e => {
+  const fm = e.target.closest('[data-fm]'); if (fm) { risultatoFinale(fm.dataset.fm); return; }
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const t = T(), act = b.dataset.act;
+  if (act === 'creaFinale') {
+    if (!svizzeroFinito(t)) {
+      const ok = await chiedi('Turni svizzeri non finiti', `<p>Sono stati giocati ${t.turni.length} turni su ${t.cfg.turni}${Engine.turnoCompleto(t.turni[t.turni.length - 1]) ? '' : ' e mancano dei risultati'}. Il tabellone userà la classifica di adesso. Vuoi crearlo lo stesso?</p>`, [{ t: 'Annulla' }, { t: 'Crea il tabellone', cls: 'pri' }]);
+      if (ok !== 1) return;
+    }
+    const r = Engine.creaFinale(t);
+    if (r.errore) return avvisa('Tabellone non creato', r.errore);
+    Engine.tavoliFinale(t);
+    salva(); renderFinale(); renderTesta();
+  }
+  if (act === 'annullaFinale') {
+    const n = Engine.partiteFinale(t).filter(x => x.m.ris).length;
+    const ok = await chiedi('Annullare la fase finale?', `<p>Il tabellone${n ? ` e i ${n} risultati già inseriti` : ''} verranno cancellati. Potrai ricrearlo dalla classifica.</p>`, [{ t: 'Tieni il tabellone' }, { t: 'Annulla fase finale', cls: 'pri' }]);
+    if (ok !== 1) return;
+    delete t.finale; salva(); renderTutto();
+  }
+  if (act === 'msgFinale') {
+    try { await navigator.clipboard.writeText(messaggioFinale(t)); const v = b.textContent; b.textContent = 'Copiato'; setTimeout(() => { b.textContent = v; }, 1500); }
+    catch (err) { avvisa('Copia non riuscita', messaggioFinale(t)); }
+  }
+});
 $('v-classifica').addEventListener('change', e => {
   if (e.target.id === 'selFino') { $('v-classifica').dataset.fino = e.target.value; renderClassifica(); }
+  if (e.target.id === 'selCat') { $('v-classifica').dataset.cat = e.target.value; renderClassifica(); }
 });
 $('v-classifica').addEventListener('click', async e => {
   const v = e.target.closest('[data-vis]'); if (v) { $('v-classifica').dataset.vistaCl = v.dataset.vis; renderClassifica(); return; }
@@ -1069,7 +1328,7 @@ $('btnElenco').addEventListener('click', () => {
     const p = riga.split(/;|\t/);
     const f = (!p[2] || !String(p[2]).trim()) ? trovaPerNome(p[0]) : null;
     if (f && T().atleti.some(a => a.fitetId === f.fid)) continue;
-    const ok = f ? aggiungiAtleta(titolo(f.nome), (p[1] || '').trim() || f.soc, f.punti, { fitetId: f.fid }) : aggiungiAtleta(p[0], p[1], p[2]);
+    const ok = f ? aggiungiAtleta(titolo(f.nome), (p[1] || '').trim() || f.soc, f.punti, { fitetId: f.fid, ...(annoFitet(f) ? { anno: annoFitet(f) } : {}) }) : aggiungiAtleta(p[0], p[1], p[2]);
     if (ok) { k++; if (f) trovati++; }
   }
   if (k) { $('elenco').value = ''; salva(); renderAtleti(); renderTesta(); }
@@ -1089,12 +1348,22 @@ $('listaAtleti').addEventListener('change', e => {
   if (f === 'nome') { if (e.target.value.trim()) a.nome = e.target.value.trim(); }
   if (f === 'societa') a.societa = e.target.value.trim();
   if (f === 'ranking') { const v = e.target.value.trim(); a.ranking = v === '' ? null : +v; }
+  if (f === 'cat') { if (e.target.value) a.cat = e.target.value; else delete a.cat; }
   if (f === 'stato') { a.stato = e.target.value; if (a.stato === 'ritirato') delete a.assente; }
   if (f === 'presente') { if (e.target.checked) delete a.assente; else a.assente = true; }
   salva(); renderTesta();
   if (f === 'ranking' || f === 'stato') renderAtleti();
 });
 $('listaAtleti').addEventListener('click', async e => {
+  if (e.target.closest('[data-act=assentiCi]')) {
+    const t = T(), ci = presenze[t.id] || {};
+    const lista = t.atleti.filter(a => a.stato !== 'ritirato' && !ci[a.id] && !a.assente);
+    const ok = await chiedi('Segnare assenti?', `<p>Al primo turno verranno segnati assenti: ${lista.map(a => esc(a.nome)).join(', ')}.</p><p class="note">Chi arriva dopo torna presente togliendo e rimettendo la spunta “Presente”, o facendo il check-in.</p>`, [{ t: 'Annulla' }, { t: 'Segna assenti', cls: 'pri' }]);
+    if (ok !== 1) return;
+    lista.forEach(a => { a.assente = true; });
+    salva(); renderAtleti(); renderTurni();
+    return;
+  }
   if (e.target.closest('[data-act=aggFitet]')) {
     let agg = 0, coll = 0;
     for (const a of T().atleti) {
@@ -1102,6 +1371,7 @@ $('listaAtleti').addEventListener('click', async e => {
       if (!f) continue;
       if (!a.fitetId) coll++;
       a.fitetId = f.fid;
+      if (annoFitet(f)) a.anno = annoFitet(f);
       if (a.ranking !== f.punti || a.societa !== f.soc) { a.ranking = f.punti; if (f.soc) a.societa = f.soc; agg++; }
     }
     salva(); renderAtleti(); renderTesta();
@@ -1115,7 +1385,7 @@ $('listaAtleti').addEventListener('click', async e => {
   if (ok === 1) { t.atleti = t.atleti.filter(a => a.id !== id); salva(); renderAtleti(); renderTesta(); }
 });
 
-const campiCfg = { cTurni: ['turni', 1], cTavoli: ['tavoli', 1], cBestOf: ['bestOf', 1], cSetPunti: ['puntiSet', 1], cPV: ['pV'], cPN: ['pN'], cPS: ['pS'], cPSet: ['pSet'], cPBye: ['pBye'], cPF: ['pForfait'] };
+const campiCfg = { cTurni: ['turni', 1], cTavoli: ['tavoli', 1], cBestOf: ['bestOf', 1], cSetPunti: ['puntiSet', 1], cPV: ['pV'], cPN: ['pN'], cPS: ['pS'], cPSet: ['pSet'], cPBye: ['pBye'], cPF: ['pForfait'], cPTar: ['pTardivo'], cMinP: ['minPartita', 1], cMinPausa: ['minPausa'] };
 $('v-impostazioni').addEventListener('change', e => {
   const t = T(), id = e.target.id, c = t.cfg;
   if (id === 'cNome') t.nome = e.target.value.trim() || 'Torneo';
@@ -1136,8 +1406,47 @@ $('v-impostazioni').addEventListener('change', e => {
     c[k] = v;
   }
   if (id === 'cRank') c.rankingOrdine = e.target.value;
+  if (id === 'cOra') c.oraInizio = e.target.value;
+  if (id === 'cSoc') c.evitaSocieta = +e.target.value;
+  if (id === 'cAcc') c.accelerati = +e.target.value;
+  if (id === 'cFin') { c.finale = +e.target.value; renderNav(); }
+  if (id === 'cFinBo') c.finaleBestOf = +e.target.value;
+  if (id === 'cCons') c.consolation = e.target.value;
+  if (id === 'cTerzo') c.terzoPosto = e.target.checked;
+  const rc = e.target.closest('[data-c]');
+  if (rc) {
+    const cat = t.categorie.find(x => x.id === rc.dataset.c), k = e.target.dataset.k;
+    if (k === 'nome') cat.nome = e.target.value.trim() || 'Categoria';
+    else if (k === 'tipo') cat.tipo = e.target.value;
+    else if (k === 'premi') cat.premi = Math.max(0, parseInt(e.target.value) || 0);
+    else if (k) cat[k] = e.target.value === '' ? null : +e.target.value;
+  }
   if (e.target.classList.contains('sp')) c.spareggi = [0, 1, 2, 3].map(i => $('cSp' + i).value).filter(Boolean).filter((v, i, a) => a.indexOf(v) === i);
   salva(); renderTesta(); renderImpostazioni();
+});
+$('btnCat').addEventListener('click', () => {
+  const t = T(); t.categorie = t.categorie || [];
+  t.categorie.push({ id: uid(), nome: `Categoria ${t.categorie.length + 1}`, tipo: 'punti', da: null, a: null, premi: 3 });
+  salva(); renderCategorie();
+  document.querySelector('#categorie tr:last-child input')?.select();
+});
+$('btnCatAuto').addEventListener('click', async () => {
+  const t = T(), cats = (t.categorie || []).filter(c => c.tipo);
+  const prova = t.atleti.map(a => [a, cats.find(c => inFascia(c, a))]);
+  const n = prova.filter(x => x[1]).length, senza = prova.filter(x => !x[1]).map(x => x[0]);
+  const ok = await chiedi('Assegnare le categorie?', `<p>${n} atleti rientrano in una fascia e la loro categoria verrà impostata (se le fasce si sovrappongono vale la prima della lista).</p>${senza.length ? `<p>Restano come sono ${senza.length} atleti fuori da tutte le fasce o senza il dato: ${senza.slice(0, 12).map(a => esc(a.nome)).join(', ')}${senza.length > 12 ? '…' : ''}.</p>` : ''}`, [{ t: 'Annulla' }, { t: 'Assegna', cls: 'pri' }]);
+  if (ok !== 1) return;
+  for (const [a, c] of prova) if (c) a.cat = c.id;
+  salva(); renderCategorie();
+});
+$('categorie').addEventListener('click', async e => {
+  const b = e.target.closest('[data-act=togliCat]'); if (!b) return;
+  const t = T(), id = b.closest('[data-c]').dataset.c;
+  const ok = await chiedi('Eliminare la categoria?', `<p>“${esc(nomeCat(t, id))}” verrà tolta; i suoi atleti restano iscritti senza categoria.</p>`, [{ t: 'No' }, { t: 'Elimina', cls: 'pri' }]);
+  if (ok !== 1) return;
+  t.categorie = t.categorie.filter(c => c.id !== id);
+  t.atleti.forEach(a => { if (a.cat === id) delete a.cat; });
+  salva(); renderCategorie();
 });
 $('btnTogliLogo').addEventListener('click', () => { delete T().logo; salva(); renderTesta(); renderImpostazioni(); });
 $('btnElimina').addEventListener('click', async () => {
@@ -1236,7 +1545,8 @@ function renderOnline() {
       ${t.online ? `<div class="row" style="margin-top:16px;align-items:flex-start;gap:24px">
         <div id="qrGrande" style="background:#fff;padding:8px;border-radius:8px">${Comune.qrSvg(url, 200)}</div>
         <div style="flex:1;min-width:240px"><p style="margin-top:0"><b>Link per i partecipanti</b><br><a href="${esc(url)}" target="_blank" rel="noopener" style="overflow-wrap:anywhere">${esc(url)}</a></p>
-        <div class="row"><button id="btnCopiaLink">Copia link</button><button id="btnStampaQR">Stampa QR da appendere</button></div>
+        <div class="row"><button id="btnCopiaLink">Copia link</button><button id="btnStampaQR">Stampa QR da appendere</button><button id="btnSchermo">Apri lo schermo in sala</button></div>
+        <p class="note">Lo <b>schermo in sala</b> è una pagina da aprire sul computer collegato a un televisore o a un proiettore: mostra a rotazione tavoli del turno, classifica e QR, e si aggiorna da sola.</p>
         <p class="note">Il QR è uguale per tutti: apre turni, classifica e giocatori. Nella scheda “Profilo” ogni atleta sceglie il suo nome e, con il codice personale che gli comunichi tu, crea o modifica nickname, avatar e motto.</p></div>
       </div>` : ''}
     </div>
@@ -1260,6 +1570,7 @@ function renderOnline() {
     renderOnline();
   });
   if (!t.online) return;
+  $('btnSchermo').addEventListener('click', () => window.open(new URL('schermo.html?t=' + encodeURIComponent(t.id), location.href).toString(), '_blank'));
   $('btnCopiaLink').addEventListener('click', async e => { try { await navigator.clipboard.writeText(url); e.target.textContent = 'Copiato'; } catch (err) { avvisa('Copia non riuscita', url); } });
   $('btnStampaQR').addEventListener('click', () => stampa(`<div class="poster">${Comune.logoValido(t.logo) ? `<img src="${t.logo}" alt="" style="max-height:140px;max-width:320px;margin-bottom:12px">` : ''}<h1>${esc(t.nome)}</h1><p>Inquadra per turni e classifica in diretta e per creare il tuo profilo con il codice personale</p>${Comune.qrSvg(url, 420)}<p class="u">${esc(url)}</p></div>`));
   $('btnCodici')?.addEventListener('click', () => { t.codici = t.codici || {}; for (const a of t.atleti) if (!t.codici[a.id]) t.codici[a.id] = Comune.nuovoCodice(); salva(); renderOnline(); });
