@@ -95,6 +95,7 @@ table.cats input{width:100%;min-width:90px}
 .byec b{font-family:"Barlow Semi Condensed",sans-serif;font-size:22px}
 .bar{z-index:5;position:relative;background:var(--bg);border-top:1px solid var(--line);margin-top:20px;padding:12px 0}
 .okci{color:var(--ok,#1e8e4f);font-weight:600;white-space:nowrap}
+button.mini{min-height:32px;padding:0 10px;font-size:14px}
 .warn{background:light-dark(#fff1e8,#3a1d0c);border-left:4px solid var(--acc);padding:10px 14px;border-radius:6px;margin:12px 0}
 .prop{background:light-dark(#fff1e8,#3a1d0c);border-left:4px solid var(--acc);padding:8px 12px;border-radius:6px;margin-top:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
 .prop b{font-variant-numeric:tabular-nums}.prop small{display:block;color:var(--mut)}
@@ -639,6 +640,28 @@ async function caricaPresenze() {
   if (vista === 'atleti' && !document.activeElement?.closest?.('#listaAtleti input, #listaAtleti select')) renderAtleti();
 }
 
+/* Chi ha fatto il check-in: dalla pagina pubblica (tabella presenze) o segnato dall'organizzatore (t.checkin). */
+function checkinDi(t) { return { ...(t.checkin || {}), ...(presenze[t.id] || {}) }; }
+async function checkinManuale(t, id) {
+  const ci = checkinDi(t), a = t.atleti.find(x => x.id === id);
+  if (ci[id]) {
+    const ok = await chiedi('Annullare il check-in?', `<p>${esc(a.nome)} risulterà non arrivato.</p>`, [{ t: 'No' }, { t: 'Annulla check-in', cls: 'pri' }]);
+    if (ok !== 1) return renderAtleti();
+    if (t.checkin) delete t.checkin[id];
+    if (presenze[t.id]?.[id]) {
+      if (sb && sessione) { const r = await sb.from('presenze').delete().eq('torneo_id', t.id).eq('atleta_id', id); if (r.error) { avvisa('Check-in non annullato', r.error.message); return renderAtleti(); } }
+      delete presenze[t.id][id];
+    }
+  } else {
+    const ora = new Date().toISOString();
+    (t.checkin = t.checkin || {})[id] = ora;
+    delete a.assente;
+    // pubblicato anche online, così il giocatore lo vede sulla sua pagina
+    if (t.online && sb && sessione) { const r = await sb.from('presenze').insert({ torneo_id: t.id, atleta_id: id, quando: ora }); if (!r.error) (presenze[t.id] = presenze[t.id] || {})[id] = ora; }
+  }
+  salva(); renderAtleti();
+}
+
 /* ---------- Risultati proposti dai giocatori (da approvare) ---------- */
 const proposte = {};   // torneo_id -> match_id -> proposta
 async function caricaProposte() {
@@ -890,17 +913,18 @@ function renderAtleti() {
   const ordine = [...t.atleti].sort((a, b) => seed[a.id] - seed[b.id]);
   const senza = t.atleti.filter(a => !Engine.haRanking(a)).length;
   if (!t.atleti.length) { $('listaAtleti').innerHTML = `<div class="empty">Nessun atleta iscritto. Aggiungili qui sopra, uno alla volta o incollando un elenco.</div>`; return; }
-  const ci = t.online ? (presenze[t.id] || {}) : null;
+  const ci = checkinDi(t);
   const cats = t.categorie || [];
   const attivi = t.atleti.filter(a => a.stato !== 'ritirato');
-  const senzaCi = ci ? attivi.filter(a => !ci[a.id] && !a.assente) : [];
-  const boxCi = ci ? `<div class="panel ci"><div class="row sp" style="align-items:center"><div><b>Check-in: ${attivi.filter(a => ci[a.id]).length} di ${attivi.length} presenti</b>
-      <p class="note" style="margin:4px 0 0">I giocatori confermano la presenza dalla pagina pubblica, nella scheda Profilo, con il loro codice. Puoi segnare presente o assente anche tu con la spunta “Presente”.</p></div>
-      ${!t.turni.length && senzaCi.length ? `<button data-act="assentiCi">Segna assenti i ${senzaCi.length} senza check-in</button>` : ''}</div></div>` : '';
+  const obbl = !!t.cfg.checkinObbligatorio;
+  const boxCi = `<div class="panel ci"><div class="row sp" style="align-items:center"><div><b>Check-in: ${attivi.filter(a => ci[a.id]).length} di ${attivi.length} arrivati</b>
+      <p class="note" style="margin:4px 0 0">${t.online ? 'I giocatori fanno il check-in dalla pagina pubblica, nella scheda Profilo, con il loro codice. ' : ''}Per chi non lo fa da solo premi “Check-in” nella sua riga.</p></div>
+      <label class="check"><input type="checkbox" id="ciObbl" ${obbl ? 'checked' : ''}> <span>Gioca solo chi ha fatto il check-in</span></label></div>
+      ${obbl ? `<p class="note" style="margin:8px 0 0">Quando generi un turno, chi non ha fatto il check-in non viene accoppiato. Se arriva dopo, fa il check-in ed entra dal turno successivo: per i turni saltati prima di arrivare prende ${fmt(t.cfg.pTardivo || 0)} punti, come un iscritto in ritardo (si cambia in Impostazioni).</p>` : ''}</div>`;
   $('listaAtleti').innerHTML = `<div class="row sp"><h2 class="head2" style="margin:0">${t.atleti.length} iscritti</h2><div class="row"><span class="note">${t.atleti.length - senza} con ranking FITeT, ${senza} senza</span><button data-act="aggFitet">Aggiorna punti e società da FITeT</button></div></div>
     ${boxCi}
     <p class="sub">Ordinati per testa di serie. Togli la spunta “Presente” a chi salta il prossimo turno; “Ritirato” lo esclude dagli accoppiamenti successivi.${t.turni.length ? ` Chi si iscrive ora entra dal turno ${t.turni.length + 1} e per i turni saltati riceve ${fmt(t.cfg.pTardivo || 0)} punti (si cambia in Impostazioni).` : ''}</p>
-    <div class="scroll"><table class="at stack"><thead><tr><th class="n">#</th><th>Nome</th><th>Società</th><th>Ranking</th>${cats.length ? '<th>Categoria</th>' : ''}<th>Stato</th><th>Presente</th>${ci ? '<th>Check-in</th>' : ''}<th></th></tr></thead><tbody>
+    <div class="scroll"><table class="at stack"><thead><tr><th class="n">#</th><th>Nome</th><th>Società</th><th>Ranking</th>${cats.length ? '<th>Categoria</th>' : ''}<th>Stato</th><th>Presente</th><th>Check-in</th><th></th></tr></thead><tbody>
     ${ordine.map(a => `<tr data-a="${esc(a.id)}"><td class="n"><b>${seed[a.id] + 1}</b></td>
       <td><input id="n-${esc(a.id)}" data-f="nome" value="${esc(a.nome)}" aria-label="Nome"></td>
       <td><input id="s-${esc(a.id)}" data-f="societa" value="${esc(a.societa || '')}" aria-label="Società"></td>
@@ -908,7 +932,7 @@ function renderAtleti() {
       ${cats.length ? `<td><select id="ka-${esc(a.id)}" data-f="cat" aria-label="Categoria"><option value="">—</option>${cats.map(c => `<option value="${esc(c.id)}" ${a.cat === c.id ? 'selected' : ''}>${esc(c.nome)}</option>`).join('')}</select>${a.anno ? `<small class="note" style="display:block">nato nel ${a.anno}</small>` : ''}</td>` : ''}
       <td><select id="st-${esc(a.id)}" data-f="stato" aria-label="Stato"><option value="attivo">Attivo</option><option value="ritirato" ${a.stato === 'ritirato' ? 'selected' : ''}>Ritirato</option></select></td>
       <td><label class="check"><input id="p-${esc(a.id)}" type="checkbox" data-f="presente" ${a.assente ? '' : 'checked'} ${a.stato === 'ritirato' ? 'disabled' : ''}> <span>prossimo turno</span></label>${a.daTurno > 1 ? `<small class="note" style="display:block">entra dal turno ${a.daTurno}</small>` : ''}</td>
-      ${ci ? `<td>${ci[a.id] ? `<span class="okci">✓ ${oraBreve(ci[a.id])}</span>` : '<span class="note">—</span>'}</td>` : ''}
+      <td>${ci[a.id] ? `<span class="okci">✓ ${oraBreve(ci[a.id])}</span> <button class="mini" data-act="ci" title="Annulla il check-in" aria-label="Annulla il check-in di ${esc(a.nome)}">✕</button>` : a.stato === 'ritirato' ? '' : `<button class="mini" data-act="ci" aria-label="Check-in di ${esc(a.nome)}">Check-in</button>`}</td>
       <td>${usato(t, a.id) ? '' : `<button class="del" data-act="togli">Elimina</button>`}</td></tr>`).join('')}
     </tbody></table></div>`;
 }
@@ -1079,20 +1103,34 @@ function orarioTurni(t, k) {
   if (dopo && k === t.turni.length) pezzi.push(`prossimo turno previsto verso le ${oraBreve(dopo.ora)}`);
   return pezzi.length ? `<span class="note" style="margin-left:auto">${pezzi.join(' · ')}</span>` : '';
 }
-async function genera(consentiRipetizioni = false) {
-  const t = T();
+async function genera(consentiRipetizioni = false, confermato = false) {
+  let t = T();
   const assenti = t.atleti.filter(a => a.stato !== 'ritirato' && a.assente).map(a => a.id);
-  const res = Engine.accoppia(t, { assenti, consentiRipetizioni });
+  let mancanti = [];
+  if (t.cfg.checkinObbligatorio) {
+    await caricaPresenze();
+    const ci = checkinDi(t);
+    mancanti = t.atleti.filter(a => a.stato !== 'ritirato' && !a.assente && !ci[a.id] && (a.daTurno || 1) <= t.turni.length + 1);
+    if (mancanti.length && !confermato) {
+      const ok = await chiedi('Senza check-in', `<p>Non hanno ancora fatto il check-in e non giocano il turno ${t.turni.length + 1}: ${mancanti.map(a => esc(a.nome)).join(', ')}.</p><p class="note">Se arrivano dopo, con il check-in entrano dal turno successivo.</p>`, [{ t: 'Annulla' }, { t: 'Genera il turno', cls: 'pri' }]);
+      if (ok !== 1) return;
+    }
+    // durante l'attesa la copia del torneo può essere stata aggiornata dall'archivio online: si riprende quella attuale
+    t = T(); mancanti = mancanti.map(a => t.atleti.find(x => x.id === a.id)).filter(Boolean);
+  }
+  const res = Engine.accoppia(t, { assenti: [...assenti, ...mancanti.map(a => a.id)], consentiRipetizioni });
   if (res.errore) {
     if (res.servonoRipetizioni) {
       const ok = await chiedi('Scontri ripetuti inevitabili', `<p>${esc(res.errore)} Succede quando restano pochi avversari nuovi (con N atleti al massimo N-1 turni).</p><p>Vuoi generare comunque il turno permettendo il minor numero possibile di ripetizioni?</p>`, [{ t: 'Annulla' }, { t: 'Genera con ripetizioni', cls: 'pri' }]);
-      if (ok === 1) return genera(true);
+      if (ok === 1) return genera(true, true);
       return;
     }
     return avvisa('Impossibile generare il turno', res.errore);
   }
   if (res.avvisi.length) res.turno.avvisi = res.avvisi;
   res.turno.inizio = Date.now();
+  // Chi non è ancora arrivato e non ha mai giocato conta come iscritto in ritardo; gli altri come assenti per questo turno.
+  for (const a of mancanti) if (!usato(t, a.id)) { a.daTurno = t.turni.length + 2; res.turno.assenti = res.turno.assenti.filter(x => x !== a.id); }
   t.turni.push(res.turno);
   t.atleti.forEach(a => { delete a.assente; });
   turnoVisto = t.turni.length;
@@ -1354,16 +1392,13 @@ $('listaAtleti').addEventListener('change', e => {
   salva(); renderTesta();
   if (f === 'ranking' || f === 'stato') renderAtleti();
 });
+$('listaAtleti').addEventListener('change', e => {
+  if (e.target.id !== 'ciObbl') return;
+  T().cfg.checkinObbligatorio = e.target.checked; salva(); renderAtleti();
+}, true);
 $('listaAtleti').addEventListener('click', async e => {
-  if (e.target.closest('[data-act=assentiCi]')) {
-    const t = T(), ci = presenze[t.id] || {};
-    const lista = t.atleti.filter(a => a.stato !== 'ritirato' && !ci[a.id] && !a.assente);
-    const ok = await chiedi('Segnare assenti?', `<p>Al primo turno verranno segnati assenti: ${lista.map(a => esc(a.nome)).join(', ')}.</p><p class="note">Chi arriva dopo torna presente togliendo e rimettendo la spunta “Presente”, o facendo il check-in.</p>`, [{ t: 'Annulla' }, { t: 'Segna assenti', cls: 'pri' }]);
-    if (ok !== 1) return;
-    lista.forEach(a => { a.assente = true; });
-    salva(); renderAtleti(); renderTurni();
-    return;
-  }
+  const bc = e.target.closest('[data-act=ci]');
+  if (bc) { bc.disabled = true; await checkinManuale(T(), bc.closest('[data-a]').dataset.a); return; }
   if (e.target.closest('[data-act=aggFitet]')) {
     let agg = 0, coll = 0;
     for (const a of T().atleti) {

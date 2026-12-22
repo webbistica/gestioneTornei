@@ -39,10 +39,13 @@ const fs = require('fs');
   // admin: check-in e assenti
   await p.click('nav [data-tab=atleti]'); await p.waitForTimeout(400);
   console.log('box check-in:', (await p.textContent('.ci b')).trim(), '| colonne ✓:', await p.$$eval('.okci', a => a.length));
-  await p.click('[data-act=assentiCi]'); await p.click('#dlgA button.pri'); await p.waitForTimeout(150);
-  console.log('assenti segnati:', await p.$$eval('[data-f=presente]', a => a.filter(x => !x.checked).length));
-  // uno arriva tardi e fa il check-in: torna presente da solo (in diretta non c'è nel finto db: si simula ricaricando)
+  // gioca solo chi ha fatto il check-in; l'organizzatore lo fa a mano per Carla
+  const idDi = nome => p.evaluate(n => { const S = JSON.parse(localStorage.getItem('torneo-svizzero-pingpong-v1')); return S.tornei[S.corrente].atleti.find(a => a.nome === n).id; }, nome);
+  await p.check('#ciObbl'); await p.waitForTimeout(100);
+  await p.click(`tr[data-a="${await idDi('Carla C')}"] [data-act=ci]`); await p.waitForTimeout(300);
+  console.log('dopo check-in manuale:', (await p.textContent('.ci b')).trim(), '| in presenze online:', JSON.parse(await p.evaluate(() => localStorage.getItem('__mockdb'))).presenze.length);
   await p.click('nav [data-tab=turni]'); await p.click('[data-act=genera]'); await p.waitForTimeout(300);
+  console.log('avviso:', (await p.textContent('#dlgB')).replace(/\s+/g, ' ').trim()); await p.click('#dlgA button.pri'); await p.waitForFunction(n => { const S = JSON.parse(localStorage.getItem('torneo-svizzero-pingpong-v1')); return S.tornei[S.corrente].turni.length >= n; }, 1, { timeout: 5000 });
   console.log('turno 1 partite:', await p.$$eval('[data-m]', a => new Set(a.map(x => x.dataset.m)).size), '| orario:', (await p.textContent('#v-turni .row .note')).trim());
   await p.click('[data-act=msgTurno]'); await p.waitForTimeout(150);
   console.log('messaggio:\n' + await p.evaluate(() => navigator.clipboard.readText()));
@@ -57,8 +60,12 @@ const fs = require('fs');
   await p.click('nav [data-tab=classifica]'); await p.waitForTimeout(200);
   const riga = await p.$$eval('#v-classifica tbody tr', rs => rs.map(r => r.textContent.replace(/\s+/g, ' ')).find(t => t.includes('Gino')));
   console.log('Gino in classifica:', riga);
-  // turno 2 include Gino
+  // Dario arriva in ritardo, Gino (iscritto dopo) pure: check-in dell'organizzatore
+  await p.click('nav [data-tab=atleti]'); await p.waitForTimeout(200);
+  for (const n of ['Dario D', 'Gino G']) { await p.click(`tr[data-a="${await idDi(n)}"] [data-act=ci]`); await p.waitForTimeout(250); }
   await p.click('nav [data-tab=turni]'); await p.click('[data-act=genera]'); await p.waitForTimeout(300);
+  if (await p.isVisible('#dlg')) { console.log('avviso 2:', (await p.textContent('#dlgB')).replace(/\s+/g, ' ').trim()); await p.click('#dlgA button.pri'); } await p.waitForFunction(n => { const S = JSON.parse(localStorage.getItem('torneo-svizzero-pingpong-v1')); return S.tornei[S.corrente].turni.length >= n; }, 2, { timeout: 5000 });
+  console.log('daTurno:', await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('torneo-svizzero-pingpong-v1')); return S.tornei[S.corrente].atleti.map(a => a.nome[0] + (a.daTurno || 1)).join(' '); }));
   const st = await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('torneo-svizzero-pingpong-v1')); const t = S.tornei[S.corrente]; const g = t.atleti.find(a => a.nome === 'Gino G'); return { inT2: t.turni[1].abbinamenti.some(m => m.a === g.id || m.b === g.id) || t.turni[1].bye === g.id, inizio: !!t.turni[1].inizio }; });
   console.log('turno 2:', st);
   await p.waitForTimeout(1500);
