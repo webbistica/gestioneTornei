@@ -34,6 +34,10 @@ label input,label select{color:var(--ink);font-weight:400}
 .tit{display:flex;align-items:center;gap:14px}
 .logo{height:64px;max-width:160px;object-fit:contain;background:#fff;border-radius:10px;padding:4px;flex:none}
 .logoPrev{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.logoAz{display:flex;flex-direction:column;align-items:flex-start;gap:8px;min-width:0;flex:1 1 200px}
+.logoAz input{width:100%}
+.form.testa{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr);align-items:start}
+@media (max-width:820px){.form.testa{grid-template-columns:1fr}}
 .logoPrev img{height:80px;max-width:200px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:10px;padding:4px}
 .meta{margin:6px 0 0;color:#d3e2f7;font-size:15px}
 .tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
@@ -224,12 +228,14 @@ dialog h3{font-size:26px;margin-bottom:8px}
       <h2 class="head2" style="margin-top:0">Regole del torneo</h2>
       <p class="sub">Le modifiche ai punteggi ricalcolano subito classifica e spareggi. Tavoli e assenze valgono dal prossimo turno generato.</p>
       <div class="panel">
-        <div class="form">
+        <div class="form testa">
+          <div><label for="cLogo">Logo del torneo</label>
+            <div class="logoPrev"><img id="cLogoPrev" alt="Logo attuale" hidden><div class="logoAz"><input id="cLogo" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml"><button type="button" id="btnTogliLogo" hidden>Togli logo</button></div></div>
+            <p class="note" style="margin:6px 0 0">Viene ridotto a 240 px e salvato insieme al torneo: compare qui, sulla pagina pubblica e nelle stampe.</p></div>
           <label>Nome del torneo<input id="cNome"></label>
           <label>Data<input id="cData" type="date"></label>
-          <div><label for="cLogo">Logo del torneo</label>
-            <div class="logoPrev"><img id="cLogoPrev" alt="Logo attuale" hidden><input id="cLogo" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml"><button type="button" id="btnTogliLogo" hidden>Togli logo</button></div>
-            <p class="note" style="margin:4px 0 0">Viene ridotto a 240 px e salvato insieme al torneo: compare qui, sulla pagina pubblica e nelle stampe.</p></div>
+        </div>
+        <div class="form" style="margin-top:18px">
           <label>Numero di turni<input id="cTurni" type="number" min="1" max="30"></label>
           <label>Tavoli disponibili<input id="cTavoli" type="number" min="1" max="200"></label>
           <label>Set ai punti<select id="cSetPunti"><option value="11">11 punti</option><option value="21">21 punti</option></select></label>
