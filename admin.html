@@ -1007,7 +1007,7 @@ function renderAtleti() {
       <td><select id="st-${esc(a.id)}" data-f="stato" aria-label="Stato"><option value="attivo">Attivo</option><option value="ritirato" ${a.stato === 'ritirato' ? 'selected' : ''}>Ritirato</option></select></td>
       <td><label class="check"><input id="p-${esc(a.id)}" type="checkbox" data-f="presente" ${a.assente ? '' : 'checked'} ${a.stato === 'ritirato' ? 'disabled' : ''}> <span>prossimo turno</span></label>${a.daTurno > 1 ? `<small class="note" style="display:block">entra dal turno ${a.daTurno}</small>` : ''}</td>
       <td>${ci[a.id] ? `<span class="okci">✓ ${oraBreve(ci[a.id])}</span> <button class="mini" data-act="ci" title="Annulla il check-in" aria-label="Annulla il check-in di ${esc(a.nome)}">✕</button>` : a.stato === 'ritirato' ? '' : `<button class="mini" data-act="ci" aria-label="Check-in di ${esc(a.nome)}">Check-in</button>`}</td>
-      <td>${usato(t, a.id) ? '' : `<button class="del" data-act="togli">Elimina</button>`}</td></tr>`).join('')}
+      <td><div class="row" style="flex-wrap:nowrap"><button class="mini" data-act="cambia" title="Sostituisci con un altro atleta della classifica FITeT, tenendo i risultati" aria-label="Cambia atleta FITeT per ${esc(a.nome)}">Cambia</button>${usato(t, a.id) ? '' : `<button class="del" data-act="togli">Elimina</button>`}</div></td></tr>`).join('')}
     </tbody></table></div>`;
 }
 
@@ -1355,6 +1355,39 @@ function scegliFitet(i) {
   salva(); renderAtleti(); renderTesta(); $('fCerca').focus();
 }
 
+/* Sostituisce un iscritto con un altro tesserato FITeT (per esempio scelto per errore con un nome simile).
+   L'atleta resta lo stesso per il torneo: risultati, turni, check-in e profilo online non cambiano. */
+async function cambiaFitet(id) {
+  const a0 = T().atleti.find(x => x.id === id); if (!a0) return;
+  const d = $('dlg');
+  let lista = [];
+  const html = `<p>Stai cambiando <b>${esc(a0.nome)}</b>${a0.societa ? ` (${esc(a0.societa)})` : ''}. Cerca il tesserato giusto: prende nome, società e punti FITeT, mentre partite e risultati già giocati restano suoi.</p>
+    <input id="cfCerca" type="search" placeholder="Cognome e nome" autocomplete="off" aria-label="Cerca nella classifica FITeT" style="width:100%">
+    <ul id="cfRis" class="fris" role="listbox" style="position:static;max-height:300px;margin-top:8px"></ul>`;
+  const p = chiedi('Cambia atleta', html, [{ t: 'Annulla' }]);
+  const inp = $('cfCerca'), ul = $('cfRis');
+  const gia = new Set(T().atleti.filter(x => x.id !== id).map(x => x.fitetId).filter(Boolean));
+  const mostra = () => {
+    lista = cercaFitet(inp.value);
+    ul.innerHTML = norm(inp.value).length < 2 ? '' : !lista.length ? `<li class="vuoto">Nessun atleta trovato.</li>` : lista.map((f, i) => `<li role="option" data-i="${i}" class="${gia.has(f.fid) ? 'gia' : ''}">
+      <b>${esc(titolo(f.nome))}</b><span class="pt">${fmtPunti(f.punti)}<small>${f.cat}ª cat</small></span>
+      <small>${esc(f.nato)} · ${esc(f.soc || 'società non indicata')}${gia.has(f.fid) ? ' · già iscritto' : ''}${f.fid === a0.fitetId ? ' · quello attuale' : ''}</small></li>`).join('');
+  };
+  inp.value = a0.nome.split(' ')[0] || ''; mostra(); inp.focus();
+  inp.addEventListener('input', mostra);
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDefault(); });
+  ul.addEventListener('click', e => {
+    const li = e.target.closest('[data-i]'); if (!li || li.classList.contains('gia')) return;
+    const f = lista[+li.dataset.i], t = T(), a = t.atleti.find(x => x.id === id); if (!f || !a) return;
+    const df = datiFitet(f);
+    a.nome = df.nome; a.societa = df.societa; a.ranking = df.ranking; a.fitetId = df.fitetId;
+    if (df.anno) a.anno = df.anno; else delete a.anno;
+    d.close('');
+    salva(); renderTutto();
+  });
+  await p;
+}
+
 function scarica(nomeFile, dati) {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([dati], { type: nomeFile.endsWith('.csv') ? 'text/csv' : 'application/json' }));
@@ -1488,7 +1521,12 @@ $('fRis').addEventListener('click', e => { const li = e.target.closest('[data-i]
 $('listaAtleti').addEventListener('change', e => {
   const tr = e.target.closest('[data-a]'); if (!tr) return;
   const a = T().atleti.find(x => x.id === tr.dataset.a), f = e.target.dataset.f;
-  if (f === 'nome') { if (e.target.value.trim()) a.nome = e.target.value.trim(); }
+  if (f === 'nome') {
+    if (e.target.value.trim()) a.nome = e.target.value.trim();
+    // nome cambiato a mano: se non è più quello del tesserato FITeT collegato, scollega (così "Aggiorna da FITeT" non rimette i suoi dati)
+    const fc = a.fitetId ? FIT_ID.get(a.fitetId) : null;
+    if (fc && norm(fc.nome) !== norm(a.nome) && norm(fc.nome).split(' ').sort().join(' ') !== norm(a.nome).split(' ').sort().join(' ')) { delete a.fitetId; delete a.anno; }
+  }
   if (f === 'societa') a.societa = e.target.value.trim();
   if (f === 'ranking') { const v = e.target.value.trim(); a.ranking = v === '' ? null : +v; }
   if (f === 'cat') { if (e.target.value) a.cat = e.target.value; else delete a.cat; }
@@ -1526,6 +1564,8 @@ $('listaAtleti').addEventListener('click', async e => {
     avvisa('Dati FITeT aggiornati', `${tot} atleti collegati alla classifica FITeT del ${FITET.data} (${coll} trovati ora per nome), ${agg} con punti o società cambiati. Chi non è stato trovato resta com'era.`);
     return;
   }
+  const bcam = e.target.closest('[data-act=cambia]');
+  if (bcam) { cambiaFitet(bcam.closest('[data-a]').dataset.a); return; }
   const b = e.target.closest('[data-act=togli]'); if (!b) return;
   const t = T(), id = b.closest('[data-a]').dataset.a;
   const ok = await chiedi('Eliminare l\'atleta?', `<p>${esc(nomeDi(t, id))} verrà tolto dall'elenco.</p>`, [{ t: 'No' }, { t: 'Elimina', cls: 'pri' }]);
