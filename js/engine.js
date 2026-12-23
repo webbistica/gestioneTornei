@@ -824,6 +824,69 @@ const Engine = (() => {
     }
     return out;
   }
+  /* Classifica generale con la fase finale: prima i qualificati, ordinati per quanto sono arrivati
+     nel tabellone (vincitore, finalista, 3° e 4° posto, semifinalisti, ...), poi gli altri;
+     la consolation ordina i suoi partecipanti; a parità vale la classifica dei turni svizzeri.
+     Ogni riga ha in più: posSvizzero, fase (testo) e finale (risultati per fase). */
+  function classificaGenerale(T) {
+    const cl = classifica(T);
+    const F = T.finale;
+    if (!F) return cl;
+    const cfg = T.cfg, P = F.tabelloni[0], L = P.giri.length;
+    const qual = new Set(P.giri[0].flatMap(m => [m.a, m.b]).filter(Boolean));
+    const fasi = fasiFinale(T).slice(0, F.fasi ?? 99);
+    const arrivo = (tab, id) => {   // giro in cui è stato eliminato (tab.giri.length se ha vinto o è ancora in gioco)
+      for (let k = 0; k < tab.giri.length; k++) {
+        const m = tab.giri[k].find(x => x.a === id || x.b === id);
+        if (!m) continue;
+        const v = vincitore(m, cfg);
+        if (v && v !== id) return { k, fuori: true };
+        if (!v) return { k, fuori: false };
+      }
+      return { k: tab.giri.length, fuori: false };
+    };
+    const dove = g => ({ 'Finale': 'in finale', 'Semifinali': 'in semifinale', 'Quarti di finale': 'ai quarti', 'Ottavi di finale': 'agli ottavi', 'Sedicesimi di finale': 'ai sedicesimi' }[g] || 'al ' + g.toLowerCase());
+    const cons = F.tabelloni[1];
+    const info = {};
+    for (const c of cl) {
+      const id = c.id, q = qual.has(id);
+      const ap = q ? arrivo(P, id) : null;
+      let chiave = q ? 1000 + ap.k * 10 : 0;
+      let fase = '';
+      if (q) {
+        if (ap.k === L) fase = vincitore(P.giri[L - 1][0], cfg) === id ? 'Vincitore' : 'In finale';
+        else if (ap.k === L - 1 && ap.fuori) fase = 'Finalista';
+        else fase = ap.fuori ? `Eliminato ${dove(nomeGiro(L - ap.k))}` : `In gioco: ${nomeGiro(L - ap.k).toLowerCase()}`;
+        if (F.terzo && ap.k === L - 2 && ap.fuori) {
+          const v3 = vincitore(F.terzo, cfg);
+          if (v3) { fase = v3 === id ? '3° posto' : '4° posto'; chiave += v3 === id ? 5 : 0; }
+        }
+      }
+      if (cons && cons.giri.some(g => g.some(m => m.a === id || m.b === id))) {
+        const ac = arrivo(cons, id);
+        chiave += (ac.k + 1) * (q ? 0.1 : 1);
+        const fin = cons.giri[cons.giri.length - 1][0];
+        const cf = ac.k === cons.giri.length && vincitore(fin, cfg) === id ? 'vince la consolation' : (ac.fuori ? `consolation: eliminato ${dove(nomeGiro(cons.giri.length - ac.k))}` : `consolation: in gioco, ${nomeGiro(cons.giri.length - Math.min(ac.k, cons.giri.length - 1)).toLowerCase()}`);
+        fase = fase ? `${fase} · ${cf}` : cf.charAt(0).toUpperCase() + cf.slice(1);
+      }
+      // risultati per fase
+      const ris = {};
+      const cf = cfgFinale(cfg);
+      for (const f of fasi) {
+        const x = f.partite.find(p => p.m.a === id || p.m.b === id);
+        if (!x) continue;
+        const m = x.m, io = m.a === id ? 'a' : 'b', av = io === 'a' ? m.b : m.a;
+        if (av === '') { ris[f.n] = { tipo: 'bye' }; continue; }
+        const e = m.ris && m.a && m.b ? esito(m, cf) : null;
+        ris[f.n] = e ? { tipo: e.vincitore === io ? 'V' : 'P', avv: av, set: e.wo ? 'forfait' : io === 'a' ? `${e.setA}-${e.setB}` : `${e.setB}-${e.setA}`, wo: e.wo, giro: x.giro } : { tipo: 'attesa', avv: av, giro: x.giro };
+      }
+      info[id] = { chiave, fase, ris };
+    }
+    const ord = cl.map(c => c.id);
+    const fuori = cl.filter(c => T.atleti.find(a => a.id === c.id)?.stato === 'ritirato' && !qual.has(c.id)).map(c => c.id);
+    return [...cl].sort((x, y) => (info[y.id].chiave - info[x.id].chiave) || (ord.indexOf(x.id) - ord.indexOf(y.id)))
+      .map((c, i) => ({ ...c, posSvizzero: c.pos, pos: i + 1, fase: info[c.id].fase, finale: info[c.id].ris }));
+  }
   /* Id delle partite delle fasi già generate (T.finale.fasi; senza il campo, tutte). */
   function visibiliFinale(T) {
     const f = fasiFinale(T), n = T.finale?.fasi ?? f.length;
@@ -858,6 +921,6 @@ const Engine = (() => {
   function turnoCompleto(t) { return t.abbinamenti.every(m => m.ris); }
 
   return { setPerVincere, ammettePareggio, maxWeightMatching, erroreSet, analizzaParziali, SPAREGGI, SIGLE, cfgDefault, seedOrder, seedIndex, erroreRisultato, esito, calcola, classifica, accoppia, turnoCompleto, haRanking, orari, giocatoriAttesi,
-    creaFinale, propagaFinale, partiteFinale, tavoliFinale, podioFinale, vincitore, perdente, bestOfFinale, cfgFinale, nomeGiro, fasiFinale, visibiliFinale };
+    creaFinale, propagaFinale, partiteFinale, tavoliFinale, podioFinale, vincitore, perdente, bestOfFinale, cfgFinale, nomeGiro, fasiFinale, visibiliFinale, classificaGenerale };
 })();
 if (typeof module !== 'undefined') module.exports = Engine;

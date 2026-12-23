@@ -165,6 +165,7 @@ dialog h3{font-size:26px;margin-bottom:8px}
 .slip{display:flex;gap:12px;align-items:center;border:1px dashed #999;padding:12px;break-inside:avoid;font-family:Inter,sans-serif}
 .slip b{display:block;font-size:17px}.slip span{display:block;font-size:13px;color:#444}.slip code{display:block;font-size:26px;letter-spacing:.12em;font-weight:700;margin:2px 0}.slip small{font-size:11px;color:#444}
 @media(prefers-reduced-motion:no-preference){.m{transition:border-color .2s}}
+.fasecl{font-size:13px;color:var(--mut);min-width:150px}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -925,7 +926,10 @@ function renderClassifica() {
   const t = T(), el = $('v-classifica');
   const n = t.turni.length;
   const fino = el.dataset.fino ? Math.min(+el.dataset.fino, n) : n;
-  const cl = Engine.classifica(t, fino);
+  const gen = !!(t.finale && fino === n);   // classifica generale con la fase finale
+  const cl = gen ? Engine.classificaGenerale(t) : Engine.classifica(t, fino);
+  const fasiCl = gen ? fasiViste(t) : [];
+  const podio = gen ? Engine.podioFinale(t) : null;
   const crit = t.cfg.spareggi.filter(c => Engine.SPAREGGI[c]);
   const seed = Engine.seedIndex(t);
   const posDi = {}; cl.forEach(c => { posDi[c.id] = c.pos; });
@@ -940,8 +944,8 @@ function renderClassifica() {
     if (s.tipo === 'wo2') return `<span class="cx">#${seed[s.avv] + 1} f/f</span>`;
     return `<span class="cx ${s.tipo}" title="${s.tipo === 'V' ? 'Vinta' : s.tipo === 'N' ? 'Pareggiata' : 'Persa'} contro ${esc(nomeDi(t, s.avv))}${s.parziali ? ` (${esc(s.parziali)})` : ''}">${s.tipo} #${seed[s.avv] + 1} ${s.wo ? 'forfait' : s.set}</span>`;
   };
-  const opzFino = Array.from({ length: n }, (_, i) => `<option value="${i + 1}" ${i + 1 === fino ? 'selected' : ''}>dopo il turno ${i + 1}</option>`).join('');
-  const testa = `<tr><th class="n">Pos</th><th>Atleta</th><th class="n">#</th><th class="n">Ranking</th><th class="n">Punti</th>${crit.map(c => `<th class="n" title="${esc(Engine.SPAREGGI[c])}">${esc(Engine.SIGLE[c])}</th>`).join('')}<th class="n">${conPari ? 'V-N-P' : 'V-P'}</th><th class="n">Set</th>${Array.from({ length: fino }, (_, i) => `<th>T${i + 1}</th>`).join('')}</tr>`;
+  const opzFino = Array.from({ length: n }, (_, i) => `<option value="${i + 1}" ${i + 1 === fino ? 'selected' : ''}>${i + 1 === n && t.finale ? 'finale, con il tabellone' : `dopo il turno ${i + 1}`}</option>`).join('');
+  const testa = `<tr><th class="n">Pos</th><th>Atleta</th><th class="n">#</th><th class="n">Ranking</th><th class="n">Punti</th>${crit.map(c => `<th class="n" title="${esc(Engine.SPAREGGI[c])}">${esc(Engine.SIGLE[c])}</th>`).join('')}<th class="n">${conPari ? 'V-N-P' : 'V-P'}</th><th class="n">Set</th>${Array.from({ length: fino }, (_, i) => `<th>T${i + 1}</th>`).join('')}${fasiCl.map(f => `<th title="${esc(f.nome)}">${etichettaFase(f.nome)}</th>`).join('')}${gen ? '<th>Fase finale</th><th class="n" title="Posizione dopo i turni svizzeri">Sv.</th>' : ''}</tr>`;
   const cats = (t.categorie || []).filter(c => t.atleti.some(a => a.cat === c.id));
   let catSel = el.dataset.cat || '';
   if (catSel && !cats.some(c => c.id === catSel)) catSel = '';
@@ -954,7 +958,7 @@ function renderClassifica() {
     return `<tr class="${a.stato === 'ritirato' ? 'rit' : ''}${pos <= premi && n ? ' premio' : ''}"><td class="n pos">${pos <= premi && n ? '🏆 ' : ''}${pos}${cat ? `<small style="display:block;font-weight:400;color:var(--mut);font-size:11px">${c.pos}° ass.</small>` : ''}</td><td><b>${esc(a.nome)}</b>${a.stato === 'ritirato' ? ' (ritirato)' : ''}<span class="soc">${esc(a.societa || '')}${!cat && a.cat && nomeCat(t, a.cat) ? ` · ${esc(nomeCat(t, a.cat))}` : ''}</span></td>
       <td class="n">${c.seed}</td><td class="n">${Engine.haRanking(a) ? esc(a.ranking) : '—'}</td><td class="n pt">${fmt(c.punti)}</td>
       ${(c.spareggi || []).map(v => `<td class="n">${fmt(v)}</td>`).join('')}<td class="n">${conPari ? `${c.vittorie}-${c.pareggi}-${c.sconfitte}` : `${c.vittorie}-${c.sconfitte}`}</td><td class="n">${c.setV}-${c.setP}</td>
-      ${Array.from({ length: fino }, (_, i) => `<td>${cella(c.storia.find(s => s.turno === i + 1))}</td>`).join('')}</tr>`;
+      ${Array.from({ length: fino }, (_, i) => `<td>${cella(c.storia.find(s => s.turno === i + 1))}</td>`).join('')}${fasiCl.map(f => `<td>${cella(c.finale[f.n])}</td>`).join('')}${gen ? `<td class="fasecl">${esc(c.fase)}</td><td class="n">${c.posSvizzero}</td>` : ''}</tr>`;
   }).join('');
   const testaPodio = visti.slice(0, 3).map(c => esc(atl[c.id].nome));
   const selCat = cats.length ? `<select id="selCat" aria-label="Categoria"><option value="">Classifica assoluta</option>${cats.map(c => `<option value="${esc(c.id)}" ${c.id === catSel ? 'selected' : ''}>${esc(c.nome)}</option>`).join('')}</select>` : '';
@@ -967,8 +971,8 @@ function renderClassifica() {
     return;
   }
   el.innerHTML = `<div class="row sp">
-      <div><h2 class="head2" style="margin-top:0">${cat ? `${esc(cat.nome)}: ` : ''}${n && visti.length ? `${testaPodio[0]} in testa con ${fmt(visti[0].punti)} punti` : 'Classifica'}</h2>
-      <p class="sub">${cat ? `${visti.length} atleti in categoria${premi ? `, ${premi} premiati (🏆)` : ''}. La posizione viene dalla classifica assoluta. ` : ''}${n ? `${visti.length > 1 ? `Seguono ${testaPodio.slice(1).join(' e ')}. ` : ''}Spareggi nell'ordine: ${crit.map(c => Engine.SPAREGGI[c]).join(', ') || 'nessuno'}, poi ranking iniziale.` : 'La classifica si riempie dopo il primo turno.'}</p></div>
+      <div><h2 class="head2" style="margin-top:0">${cat ? `${esc(cat.nome)}: ` : ''}${podio && !cat ? `Vince ${esc(nomeDi(t, podio.primo))}` : n && visti.length ? `${testaPodio[0]} ${gen ? 'primo' : `in testa con ${fmt(visti[0].punti)} punti`}` : 'Classifica'}</h2>
+      <p class="sub">${cat ? `${visti.length} atleti in categoria${premi ? `, ${premi} premiati (🏆)` : ''}. La posizione viene dalla classifica assoluta. ` : ''}${gen ? `Classifica finale: prima l'ordine raggiunto nel tabellone${t.finale.tabelloni[1] ? ', poi la consolation' : ''}, a parità la classifica dei turni svizzeri (colonna Sv.). ` : ''}${n ? `${visti.length > 1 ? `Seguono ${testaPodio.slice(1).join(' e ')}. ` : ''}Spareggi nell'ordine: ${crit.map(c => Engine.SPAREGGI[c]).join(', ') || 'nessuno'}, poi ranking iniziale.` : 'La classifica si riempie dopo il primo turno.'}</p></div>
       <div class="row">${selCat}${n ? scelta : ''}${n ? `<select id="selFino" aria-label="Classifica dopo il turno">${opzFino}</select>` : ''}<button data-act="csv">Scarica CSV</button><button data-act="copia">Copia</button></div>
     </div>
     <div class="scroll"><table class="cl" id="tabClassifica"><thead>${testa}</thead><tbody>${righe}</tbody></table></div>
@@ -1359,11 +1363,11 @@ function scarica(nomeFile, dati) {
 }
 
 function csvClassifica() {
-  const t = T(), cl = Engine.classifica(t), crit = t.cfg.spareggi.filter(c => Engine.SPAREGGI[c]);
+  const t = T(), cl = t.finale ? Engine.classificaGenerale(t) : Engine.classifica(t), crit = t.cfg.spareggi.filter(c => Engine.SPAREGGI[c]);
   const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
   const atl = Object.fromEntries(t.atleti.map(a => [a.id, a]));
-  const righe = [['Pos', 'Atleta', 'Società', 'Ranking FITeT', ...((t.categorie || []).length ? ['Categoria'] : []), 'Punti', ...crit.map(c => Engine.SPAREGGI[c]), 'Vittorie', 'Sconfitte', 'Set vinti', 'Set persi', 'Punti fatti', 'Punti subiti'].map(q).join(';')];
-  for (const c of cl) righe.push([c.pos, atl[c.id].nome, atl[c.id].societa, Engine.haRanking(atl[c.id]) ? atl[c.id].ranking : '', ...((t.categorie || []).length ? [nomeCat(t, atl[c.id].cat)] : []), fmt(c.punti), ...(c.spareggi || []).map(fmt), c.vittorie, c.sconfitte, c.setV, c.setP, c.pf, c.ps].map(q).join(';'));
+  const righe = [['Pos', 'Atleta', 'Società', 'Ranking FITeT', ...((t.categorie || []).length ? ['Categoria'] : []), 'Punti', ...crit.map(c => Engine.SPAREGGI[c]), 'Vittorie', 'Sconfitte', 'Set vinti', 'Set persi', 'Punti fatti', 'Punti subiti', ...(t.finale ? ['Fase finale', 'Pos. turni svizzeri'] : [])].map(q).join(';')];
+  for (const c of cl) righe.push([c.pos, atl[c.id].nome, atl[c.id].societa, Engine.haRanking(atl[c.id]) ? atl[c.id].ranking : '', ...((t.categorie || []).length ? [nomeCat(t, atl[c.id].cat)] : []), fmt(c.punti), ...(c.spareggi || []).map(fmt), c.vittorie, c.sconfitte, c.setV, c.setP, c.pf, c.ps, ...(t.finale ? [c.fase, c.posSvizzero] : [])].map(q).join(';'));
   return righe.join('\n');
 }
 

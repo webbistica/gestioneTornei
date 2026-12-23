@@ -114,6 +114,7 @@ a.card{color:inherit;text-decoration:none}
 .list a{display:block;padding:14px 0;border-bottom:1px solid var(--line);color:var(--ink);text-decoration:none}
 .list a b{font-size:18px}
 @media(max-width:600px){table{font-size:14px}.hide-s{display:none}}
+.fasecl{font-size:13px;color:var(--mut);min-width:130px}
 </style>
 </head>
 <body>
@@ -369,7 +370,7 @@ function renderClassifica() {
       ${Comune.andamento(T, { sel: selCl, nome: id => nick(id) || nomeDi(id), mio: mio && !mio.daVerificare ? mio.a : null })}`;
     return;
   }
-  const tutti = Engine.classifica(T);
+  const tutti = T.finale ? Engine.classificaGenerale(T) : Engine.classifica(T);
   const cats = (T.categorie || []).filter(c => T.atleti.some(a => a.cat === c.id));
   const cat = cats.find(c => c.id === catCl);
   const cl = cat ? tutti.filter(c => { const a = T.atleti.find(x => x.id === c.id); return a.cat === cat.id && a.stato !== 'ritirato'; }).map((c, i) => ({ ...c, ass: c.pos, pos: i + 1 })) : tutti;
@@ -378,11 +379,11 @@ function renderClassifica() {
   const conPari = Engine.ammettePareggio(T.cfg.bestOf) || cl.some(c => c.pareggi);
   const selCat = cats.length ? `<div class="chips" style="margin:0 0 12px"><a href="#classifica" data-cat="" aria-current="${!cat}">Assoluta</a>${cats.map(c => `<a href="#classifica" data-cat="${esc(c.id)}" aria-current="${cat === c}">${esc(c.nome)}</a>`).join('')}</div>` : '';
   $('app').innerHTML = `<h2 class="head2">${cat ? esc(cat.nome) : T.turni.length ? 'Classifica' : 'Iscritti'}</h2>
-    <p class="sub">${cat ? `${cl.length} atleti in categoria${premi ? `, ${premi} premiati (🏆)` : ''}. ` : ''}${T.turni.length ? `Dopo ${T.turni.length} ${T.turni.length === 1 ? "turno" : "turni"}. Spareggi: ${crit.map(c => Engine.SPAREGGI[c]).join(', ') || 'nessuno'}.` : 'Ordine di partenza in base al ranking FITeT.'}</p>${selCat}${scelta}
-    <div class="scroll"><table><thead><tr><th class="n">Pos</th><th>Atleta</th><th class="n">Punti</th>${crit.map(c => `<th class="n hide-s" title="${esc(Engine.SPAREGGI[c])}">${esc(Engine.SIGLE[c])}</th>`).join('')}<th class="n">${conPari ? 'V-N-P' : 'V-P'}</th><th class="n hide-s">Set</th></tr></thead><tbody>
+    <p class="sub">${cat ? `${cl.length} atleti in categoria${premi ? `, ${premi} premiati (🏆)` : ''}. ` : ''}${T.turni.length ? `${T.finale ? `Classifica finale: prima l'ordine raggiunto nel tabellone${T.finale.tabelloni[1] ? ', poi la consolation' : ''}, a parità i turni svizzeri. ` : `Dopo ${T.turni.length} ${T.turni.length === 1 ? "turno" : "turni"}. `}Spareggi: ${crit.map(c => Engine.SPAREGGI[c]).join(', ') || 'nessuno'}.` : 'Ordine di partenza in base al ranking FITeT.'}</p>${selCat}${scelta}
+    <div class="scroll"><table><thead><tr><th class="n">Pos</th><th>Atleta</th><th class="n">Punti</th>${crit.map(c => `<th class="n hide-s" title="${esc(Engine.SPAREGGI[c])}">${esc(Engine.SIGLE[c])}</th>`).join('')}<th class="n">${conPari ? 'V-N-P' : 'V-P'}</th><th class="n hide-s">Set</th>${T.finale ? '<th>Fase finale</th>' : ''}</tr></thead><tbody>
     ${cl.map(c => { const a = T.atleti.find(x => x.id === c.id); const n = nick(c.id); return `<tr class="${mio && mio.a === c.id ? 'mio' : ''}"><td class="n pos">${c.pos <= premi ? '🏆 ' : ''}${c.pos}${cat ? `<small style="display:block;font-weight:400;font-size:11px">${c.ass}° ass.</small>` : ''}</td>
       <td><div class="chi">${avatar(profili[c.id]?.avatar, a.nome, 36)}<div><b>${esc(n || a.nome)}</b>${a.stato === 'ritirato' ? ' (ritirato)' : ''}<small>${n ? esc(a.nome) + ' · ' : ''}${esc(a.societa || '')}</small></div></div></td>
-      <td class="n pt">${fmt(c.punti)}</td>${(c.spareggi || []).map(v => `<td class="n hide-s">${fmt(v)}</td>`).join('')}<td class="n">${conPari ? `${c.vittorie}-${c.pareggi}-${c.sconfitte}` : `${c.vittorie}-${c.sconfitte}`}</td><td class="n hide-s">${c.setV}-${c.setP}</td></tr>`; }).join('')}
+      <td class="n pt">${fmt(c.punti)}</td>${(c.spareggi || []).map(v => `<td class="n hide-s">${fmt(v)}</td>`).join('')}<td class="n">${conPari ? `${c.vittorie}-${c.pareggi}-${c.sconfitte}` : `${c.vittorie}-${c.sconfitte}`}</td><td class="n hide-s">${c.setV}-${c.setP}</td>${T.finale ? `<td class="fasecl">${esc(c.fase || '')}</td>` : ''}</tr>`; }).join('')}
     </tbody></table></div>`;
 }
 
