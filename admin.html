@@ -666,6 +666,59 @@ async function checkinManuale(t, id) {
   salva(); renderAtleti();
 }
 
+/* ---------- Incontro aggiunto a mano (ritardatari) ---------- */
+// Atleti non ritirati che non giocano nell'ultimo turno: chi ha il bye, gli assenti, chi si è iscritto o è arrivato dopo.
+function fuoriTurno(t, r) {
+  const dentro = new Set(r.abbinamenti.flatMap(m => [m.a, m.b]));
+  return t.atleti.filter(a => a.stato !== 'ritirato' && !dentro.has(a.id));
+}
+async function aggiungiIncontro() {
+  let t = T();
+  const n = t.turni.length, r = t.turni[n - 1];
+  if (!r || t.finale) return;
+  const ci = checkinDi(t), seed = Engine.seedIndex(t), st = Engine.calcola(t, n - 1);
+  const lista = fuoriTurno(t, r).sort((x, y) => (!!ci[y.id] - !!ci[x.id]) || seed[x.id] - seed[y.id]);
+  const perche = a => r.bye === a.id ? 'ha il bye' : (a.daTurno || 1) > n ? 'arrivato dopo' : (r.assenti || []).includes(a.id) ? 'assente' : 'non accoppiato';
+  const opz = lista.map(a => `<option value="${esc(a.id)}">${esc(a.nome)} · ${perche(a)}${ci[a.id] ? ' · ✓ check-in' : ''} · ${fmt(st[a.id]?.punti ?? 0)} pt</option>`).join('');
+  const html = `<p>Aggiunge una partita al turno ${n} senza rigenerarlo, per esempio per due giocatori arrivati dopo. Chi aveva il bye lo perde e gioca; chi era assente o arrivato dopo entra da questo turno.</p>
+    <label>Giocatore<select id="aiA">${opz}</select></label>
+    <label style="margin-top:10px">Avversario<select id="aiB">${opz}</select></label>
+    <p class="note" id="aiNota" style="min-height:1.4em"></p>`;
+  const p = chiedi(`Aggiungi incontro al turno ${n}`, html, [{ t: 'Annulla' }, { t: 'Aggiungi', cls: 'pri' }]);
+  const sA = $('aiA'), sB = $('aiB');
+  if (lista[1]) sB.value = lista[1].id;
+  const controlla = () => {
+    const a = sA.value, b = sB.value, A = t.atleti.find(x => x.id === a), B = t.atleti.find(x => x.id === b);
+    $('aiNota').textContent = a === b ? 'Scegli due giocatori diversi.' : [st[a]?.incontrati.has(b) ? 'Attenzione: si sono già incontrati.' : '', t.cfg.evitaSocieta && A.societa && A.societa === B.societa ? 'Sono della stessa società.' : ''].filter(Boolean).join(' ');
+    $('dlgA').querySelector('.pri').disabled = a === b;
+  };
+  sA.addEventListener('change', controlla); sB.addEventListener('change', controlla); controlla();
+  const ok = await p;
+  if (ok !== 1) return;
+  const ida = sA.value, idb = sB.value;
+  t = T();   // rileggi: la sincronizzazione può aver sostituito i dati
+  const r2 = t.turni[n - 1]; if (!r2 || ida === idb) return;
+  const pts = id => st[id]?.punti ?? 0;
+  let [a, b] = pts(idb) > pts(ida) || (pts(idb) === pts(ida) && seed[idb] < seed[ida]) ? [idb, ida] : [ida, idb];
+  const prima = {};
+  for (const id of [a, b]) {
+    const at = t.atleti.find(x => x.id === id);
+    prima[id] = { ...(r2.bye === id ? { bye: true } : {}), ...((r2.assenti || []).includes(id) ? { assente: true } : {}), ...(at.daTurno ? { daTurno: at.daTurno } : {}) };
+    if (r2.bye === id) r2.bye = null;
+    r2.assenti = (r2.assenti || []).filter(x => x !== id);
+    if ((at.daTurno || 1) > n) at.daTurno = n;   // entra da questo turno: niente punti da ritardatario per questo turno
+    delete at.assente;
+  }
+  const tav = Math.max(1, t.cfg.tavoli | 0), k = r2.abbinamenti.length;
+  let num = k + 1; while (r2.abbinamenti.some(m => m.id === `r${n}m${num}`)) num++;
+  const A = t.atleti.find(x => x.id === a), B = t.atleti.find(x => x.id === b);
+  r2.abbinamenti.push({ id: `r${n}m${num}`, a, b, tavolo: (k % tav) + 1, batteria: Math.floor(k / tav) + 1, puntiPrima: [pts(a), pts(b)], ris: null, manuale: { prima },
+    ...(st[a]?.incontrati.has(b) ? { ripetuto: true } : {}), ...(t.cfg.evitaSocieta && A.societa && A.societa === B.societa ? { stessaSocieta: true } : {}) });
+  salva(); renderTutto();
+  // con "gioca solo chi ha fatto il check-in" segna il check-in, altrimenti al prossimo turno verrebbero lasciati fuori
+  if (t.cfg.checkinObbligatorio) { const c = checkinDi(t); for (const id of [a, b]) if (!c[id]) await checkinManuale(T(), id); }
+}
+
 /* ---------- Iscrizioni dal link ---------- */
 const iscrizioni = {};   // torneo_id -> [richieste]
 async function caricaIscrizioni() {
@@ -870,7 +923,7 @@ function renderTurni() {
     const setOpz = side => ['', ...Array.from({ length: need + 1 }, (_, i) => i)].map(v => opz(v, m.ris && !wo && v !== '' && m.ris[side] === v)).join('');
     const gioc = (id, lato) => `<div class="pl ${lato} ${e && e.vincitore === lato ? 'w' : ''}"><span class="nm">${esc(nomeDi(t, id))}</span><small>#${(seed[id] ?? 0) + 1} · ${fmt(st[id]?.punti ?? 0)} pt</small></div>`;
     return `<article class="m ${m.ris ? 'ok' : ''}" data-m="${esc(m.id)}">
-      <div class="mh"><b>Tavolo ${m.tavolo}</b><span>${m.batteria > 1 ? `batteria ${m.batteria}` : (r.abbinamenti.length > t.cfg.tavoli ? 'batteria 1' : '')}${m.ripetuto ? ' · incontro ripetuto' : ''}${m.stessaSocieta ? ' · stessa società' : ''}</span></div>
+      <div class="mh"><b>Tavolo ${m.tavolo}</b><span>${m.batteria > 1 ? `batteria ${m.batteria}` : (r.abbinamenti.length > t.cfg.tavoli ? 'batteria 1' : '')}${m.ripetuto ? ' · incontro ripetuto' : ''}${m.stessaSocieta ? ' · stessa società' : ''}${m.manuale ? ' · aggiunto a mano' : ''}${m.manuale && !m.ris && turnoVisto === n ? ` <button class="mini" data-act="togliIncontro" title="Togli questo incontro aggiunto a mano">Togli</button>` : ''}</span></div>
       <div class="tbl">${gioc(m.a, 'a')}<i class="net"></i>${gioc(m.b, 'b')}</div>
       ${boxProposta(t, m)}
       <div class="rs">
@@ -903,7 +956,7 @@ function renderTurni() {
       ${Array.from({ length: t.cfg.bestOf }, (_, i) => { const v = pz[i] || ['', '']; return `<td class="ps"><input id="pa-${esc(m.id)}-${i}" data-pz="0" data-i="${i}" type="number" inputmode="numeric" min="0" value="${esc(v[0])}" ${wo ? 'disabled' : ''} aria-label="Set ${i + 1}, punti di ${esc(nomeDi(t, m.a))}"><span>–</span><input id="pb-${esc(m.id)}-${i}" data-pz="1" data-i="${i}" type="number" inputmode="numeric" min="0" value="${esc(v[1])}" ${wo ? 'disabled' : ''} aria-label="Set ${i + 1}, punti di ${esc(nomeDi(t, m.b))}"></td>`; }).join('')}
       <td class="sel ps"><select id="sa-${esc(m.id)}" data-side="sa" aria-label="Set vinti da ${esc(nomeDi(t, m.a))}" ${wo ? 'disabled' : ''}>${setOpz('sa')}</select><span>–</span><select id="sb-${esc(m.id)}" data-side="sb" aria-label="Set vinti da ${esc(nomeDi(t, m.b))}" ${wo ? 'disabled' : ''}>${setOpz('sb')}</select></td>
       <td class="tpl"><select id="tp-${esc(m.id)}" data-side="tipo" aria-label="Tipo di risultato">${tipi(m).map(([v, l]) => `<option value="${v}" ${tipo === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></td>
-      <td>${m.ris ? `<button data-act="cancella" title="Cancella risultato" aria-label="Cancella risultato">✕</button>` : ''}</td>
+      <td>${m.ris ? `<button data-act="cancella" title="Cancella risultato" aria-label="Cancella risultato">✕</button>` : m.manuale && turnoVisto === n ? `<button class="mini" data-act="togliIncontro" title="Togli questo incontro aggiunto a mano">Togli</button>` : ''}</td>
     </tr><tr class="sotto"><td></td><td colspan="${t.cfg.bestOf + 6}">${prop}<p class="err" id="err-${esc(m.id)}"></p></td></tr></tbody>`;
   }).join('') : '';
   const corpo = vistaTurni === 'lista'
@@ -918,7 +971,7 @@ function renderTurni() {
     <p class="sub">${fatti} di ${r.abbinamenti.length} risultati inseriti${nProposte(t) ? ` · <b>${nProposte(t)} ${nProposte(t) === 1 ? 'risultato proposto' : 'risultati proposti'} dai giocatori da approvare</b>` : ''}${batterie > 1 ? ` · ${batterie} batterie su ${t.cfg.tavoli} tavoli` : ''}${turnoVisto < n ? ' · modificare un risultato qui aggiorna la classifica ma non gli accoppiamenti già fatti' : ''}</p>
     ${r.avvisi?.length ? `<div class="warn">${r.avvisi.map(esc).join('<br>')}</div>` : ''}
     ${corpo.replace('__BYE__', bye + ass)}${vistaTurni === 'lista' ? `<div class="grid" style="margin-top:12px">${bye}${ass}</div>` : ''}
-    <div class="row" style="margin-top:12px"><button data-act="msgTurno">Copia messaggio del turno</button><button data-act="tavoli">Riassegna i tavoli di questo turno</button>${orarioTurni(t, turnoVisto)}</div>
+    <div class="row" style="margin-top:12px">${turnoVisto === n && !t.finale && fuoriTurno(t, r).length >= 2 ? `<button data-act="aggIncontro" title="Per chi arriva dopo che il turno è stato generato: aggiunge una partita senza rigenerare il turno">Aggiungi incontro</button>` : ''}<button data-act="msgTurno">Copia messaggio del turno</button><button data-act="tavoli">Riassegna i tavoli di questo turno</button>${orarioTurni(t, turnoVisto)}</div>
     <div class="bar row">${azioni}</div>`;
 }
 
@@ -1443,6 +1496,22 @@ $('v-turni').addEventListener('click', async e => {
   if (act === 'msgTurno') {
     try { await navigator.clipboard.writeText(messaggioTurno(t, turnoVisto)); const v = b.textContent; b.textContent = 'Copiato'; setTimeout(() => { b.textContent = v; }, 1500); }
     catch (err) { avvisa('Copia non riuscita', messaggioTurno(t, turnoVisto)); }
+  }
+  if (act === 'aggIncontro') { await aggiungiIncontro(); return; }
+  if (act === 'togliIncontro') {
+    const mid = b.closest('[data-m]').dataset.m, r = t.turni[t.turni.length - 1], m = r.abbinamenti.find(x => x.id === mid);
+    if (!m?.manuale || m.ris) return;
+    const ok = await chiedi('Togliere l\'incontro?', `<p>${esc(nomeDi(t, m.a))} – ${esc(nomeDi(t, m.b))} verrà tolto dal turno e i due giocatori tornano come prima (bye, assente o in attesa del prossimo turno).</p>`, [{ t: 'No' }, { t: 'Togli', cls: 'pri' }]);
+    if (ok !== 1) return;
+    const t2 = T(), r2 = t2.turni[t2.turni.length - 1], m2 = r2.abbinamenti.find(x => x.id === mid); if (!m2) return;
+    r2.abbinamenti = r2.abbinamenti.filter(x => x.id !== mid); eliminaProposta(t2, mid);
+    for (const id of [m2.a, m2.b]) {
+      const pr = m2.manuale.prima?.[id] || {}, a = t2.atleti.find(x => x.id === id); if (!a) continue;
+      if (pr.bye && !r2.bye) r2.bye = id;
+      if (pr.assente) r2.assenti = [...new Set([...(r2.assenti || []), id])];
+      if (pr.daTurno) a.daTurno = pr.daTurno;
+    }
+    salva(); renderTutto(); return;
   }
   if (act === 'annulla') {
     const k = t.turni.length, conRis = t.turni[k - 1].abbinamenti.filter(m => m.ris).length;
