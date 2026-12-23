@@ -114,11 +114,16 @@ const Comune = (() => {
     if (!n) return '';
     // colonna 0 = ordine di partenza (testa di serie), colonne 1..n = classifica dopo ogni turno
     const cls = Array.from({ length: n }, (_, r) => Engine.classifica(T, r + 1));
+    // con la fase finale un'ultima colonna "Finale": l'ordine del tabellone (e della consolation)
+    const conFin = !!T.finale;
+    if (conFin) cls.push(Engine.classificaGenerale(T));
+    const m = cls.length;
     const seed = Engine.seedIndex(T), atl = Object.fromEntries(T.atleti.map(a => [a.id, a]));
     const pos = [Object.fromEntries(T.atleti.map(a => [a.id, { pos: seed[a.id] + 1, punti: 0 }])), ...cls.map(cl => Object.fromEntries(cl.map(c => [c.id, c])))];
-    const K = n + 1, fin = cls[n - 1], N = fin.length;
-    if (!sel || !pos[n][sel]) sel = mio && pos[n][mio] ? mio : fin[0].id;
-    const etich = k => (k ? `T${k}` : 'Partenza'), corta = k => (k ? `T${k}` : 'Part.');
+    const K = m + 1, fin = cls[m - 1], N = fin.length;
+    if (!sel || !pos[m][sel]) sel = mio && pos[m][mio] ? mio : fin[0].id;
+    const etich = k => (!k ? 'Partenza' : conFin && k === m ? 'Finale' : `T${k}`), corta = k => (!k ? 'Part.' : conFin && k === m ? 'Fin.' : `T${k}`);
+    const faseDi = Object.fromEntries(fin.map(c => [c.id, c.fase || '']));
     // si adatta alla larghezza dello schermo (sul telefono colonne e nomi più stretti)
     const largo = Math.min(typeof innerWidth === 'number' ? innerWidth - 32 : 1000, 1040);
     const rowH = 24, top = 34, left = 34, labW = largo < 600 ? 130 : 190;
@@ -128,6 +133,7 @@ const Comune = (() => {
     const storia = Object.fromEntries(fin.map(c => [c.id, c.storia]));
     const esito = (id, k) => {
       if (!k) { const a = atl[id]; return `testa di serie n. ${seed[id] + 1}${Engine.haRanking(a) ? ` (${fmt(a.ranking)} pt FITeT)` : ' (senza ranking)'}`; }
+      if (conFin && k === m) return faseDi[id] || 'non qualificato al tabellone';
       const s = (storia[id] || []).find(z => z.turno === k);
       if (!s) return '';
       if (s.tipo === 'bye') return 'bye';
@@ -149,13 +155,13 @@ const Comune = (() => {
       const on = id === sel;
       g += `<g class="ln${on ? ' on' : ''}${id === mio ? ' mio' : ''}" data-sel="${esc(id)}"><title>${esc(nome(id))}</title>
         <polyline points="${linea(id)}" class="hit"/><polyline points="${linea(id)}" class="vis"/>
-        ${on ? Array.from({ length: K }, (_, k) => `<circle cx="${x(k)}" cy="${y(pos[k][id].pos)}" r="5"${k ? '' : ' class="p0"'}><title>${etich(k)}: ${pos[k][id].pos}°${k ? ` con ${punti(id, k)} pt` : ''} · ${esc(esito(id, k))}</title></circle>`).join('') : ''}
-        <text x="${x(n) + 14}" y="${y(pos[n][id].pos) + 4}" class="nm">${esc(corto(nome(id)))}</text></g>`;
+        ${on ? Array.from({ length: K }, (_, k) => `<circle cx="${x(k)}" cy="${y(pos[k][id].pos)}" r="5"${k ? '' : ' class="p0"'}><title>${etich(k)}: ${pos[k][id].pos}°${k && !(conFin && k === m) ? ` con ${punti(id, k)} pt` : ''} · ${esc(esito(id, k))}</title></circle>`).join('') : ''}
+        <text x="${x(m) + 14}" y="${y(pos[m][id].pos) + 4}" class="nm">${esc(corto(nome(id)))}</text></g>`;
     }
     const svg = `<svg class="bump" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Posizione di ogni atleta alla partenza e dopo ciascun turno. Evidenziato: ${esc(nome(sel))}">${g}</svg>`;
     // riepilogo dell'atleta scelto
     const traiettoria = Array.from({ length: K }, (_, k) => `${etich(k)} ${pos[k][sel].pos}°`).join(' → ');
-    const dettaglio = `<div class="bsel"><b>${esc(nome(sel))}</b>: ${traiettoria}<br><span>${esc(esito(sel, 0))} · ${Array.from({ length: n }, (_, r) => `T${r + 1}: ${esc(esito(sel, r + 1))} (${punti(sel, r + 1)} pt)`).join(' · ')}</span></div>`;
+    const dettaglio = `<div class="bsel"><b>${esc(nome(sel))}</b>: ${traiettoria}<br><span>${esc(esito(sel, 0))} · ${Array.from({ length: n }, (_, r) => `T${r + 1}: ${esc(esito(sel, r + 1))} (${punti(sel, r + 1)} pt)`).join(' · ')}${conFin ? ` · Fase finale: ${esc(esito(sel, m))}` : ''}</span></div>`;
     // tabella progressiva
     const freccia = (id, k) => {
       if (!k) return '';
@@ -163,10 +169,10 @@ const Comune = (() => {
       return d > 0 ? `<span class="su" title="sale di ${d}">▲${d}</span>` : d < 0 ? `<span class="giu" title="scende di ${-d}">▼${-d}</span>` : '';
     };
     const tab = `<div class="scroll"><table class="prog"><thead><tr><th class="n">Pos</th><th>Atleta</th>${Array.from({ length: K }, (_, k) => `<th class="n">${etich(k)}</th>`).join('')}</tr></thead><tbody>
-      ${fin.map(c => `<tr data-sel="${esc(c.id)}" class="${c.id === sel ? 'on' : ''}${c.id === mio ? ' mio' : ''}"><td class="n pos">${c.pos}</td><td><b>${esc(nome(c.id))}</b></td>${Array.from({ length: K }, (_, k) => `<td class="n" title="${esc(esito(c.id, k))}">${k ? `${pos[k][c.id].pos}° ${freccia(c.id, k)}<small>${punti(c.id, k)} pt</small>` : `#${pos[0][c.id].pos}<small>${Engine.haRanking(atl[c.id]) ? fmt(atl[c.id].ranking) : '—'}</small>`}</td>`).join('')}</tr>`).join('')}
+      ${fin.map(c => `<tr data-sel="${esc(c.id)}" class="${c.id === sel ? 'on' : ''}${c.id === mio ? ' mio' : ''}"><td class="n pos">${c.pos}</td><td><b>${esc(nome(c.id))}</b></td>${Array.from({ length: K }, (_, k) => `<td class="n" title="${esc(esito(c.id, k))}">${k ? `${pos[k][c.id].pos}° ${freccia(c.id, k)}<small>${conFin && k === m ? esc(faseDi[c.id].split(' · ')[0] || '—') : `${punti(c.id, k)} pt`}</small>` : `#${pos[0][c.id].pos}<small>${Engine.haRanking(atl[c.id]) ? fmt(atl[c.id].ranking) : '—'}</small>`}</td>`).join('')}</tr>`).join('')}
     </tbody></table></div>`;
     return `<div class="scroll bumpw">${svg}</div>${dettaglio}
-      <p class="note">"Partenza" è l'ordine di testa di serie (ranking FITeT); T1, T2… la classifica dopo ogni turno, con gli spareggi. Tocca una linea, un nome o una riga della tabella per seguire un atleta. Nella tabella: posizione, punti a quel momento e posizioni guadagnate (▲) o perse (▼).</p>${tab}`;
+      <p class="note">"Partenza" è l'ordine di testa di serie (ranking FITeT); T1, T2… la classifica dopo ogni turno${T.finale ? `; "Finale" la classifica finale con il tabellone` : ''}, con gli spareggi. Tocca una linea, un nome o una riga della tabella per seguire un atleta. Nella tabella: posizione, punti a quel momento e posizioni guadagnate (▲) o perse (▼).</p>${tab}`;
   }
   const CSS_ANDAMENTO = `.bumpw{margin:8px 0}.bump{display:block;max-width:none;font-family:Inter,sans-serif}
 .bump .bg{stroke:var(--line);stroke-width:1}.bump .ax{fill:var(--mut);font-size:12px}

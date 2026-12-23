@@ -925,8 +925,9 @@ function renderTurni() {
 function renderClassifica() {
   const t = T(), el = $('v-classifica');
   const n = t.turni.length;
-  const fino = el.dataset.fino ? Math.min(+el.dataset.fino, n) : n;
-  const gen = !!(t.finale && fino === n);   // classifica generale con la fase finale
+  const finSel = !el.dataset.fino || el.dataset.fino === 'fin';
+  const fino = finSel ? n : Math.min(+el.dataset.fino, n);
+  const gen = !!(t.finale && finSel);   // classifica generale con la fase finale
   const cl = gen ? Engine.classificaGenerale(t) : Engine.classifica(t, fino);
   const fasiCl = gen ? fasiViste(t) : [];
   const podio = gen ? Engine.podioFinale(t) : null;
@@ -944,7 +945,7 @@ function renderClassifica() {
     if (s.tipo === 'wo2') return `<span class="cx">#${seed[s.avv] + 1} f/f</span>`;
     return `<span class="cx ${s.tipo}" title="${s.tipo === 'V' ? 'Vinta' : s.tipo === 'N' ? 'Pareggiata' : 'Persa'} contro ${esc(nomeDi(t, s.avv))}${s.parziali ? ` (${esc(s.parziali)})` : ''}">${s.tipo} #${seed[s.avv] + 1} ${s.wo ? 'forfait' : s.set}</span>`;
   };
-  const opzFino = Array.from({ length: n }, (_, i) => `<option value="${i + 1}" ${i + 1 === fino ? 'selected' : ''}>${i + 1 === n && t.finale ? 'finale, con il tabellone' : `dopo il turno ${i + 1}`}</option>`).join('');
+  const opzFino = Array.from({ length: n }, (_, i) => `<option value="${i + 1}" ${i + 1 === fino && !gen ? 'selected' : ''}>dopo il turno ${i + 1}</option>`).join('') + (t.finale ? `<option value="fin" ${gen ? 'selected' : ''}>finale, con il tabellone</option>` : '');
   const testa = `<tr><th class="n">Pos</th><th>Atleta</th><th class="n">#</th><th class="n">Ranking</th><th class="n">Punti</th>${crit.map(c => `<th class="n" title="${esc(Engine.SPAREGGI[c])}">${esc(Engine.SIGLE[c])}</th>`).join('')}<th class="n">${conPari ? 'V-N-P' : 'V-P'}</th><th class="n">Set</th>${Array.from({ length: fino }, (_, i) => `<th>T${i + 1}</th>`).join('')}${fasiCl.map(f => `<th title="${esc(f.nome)}">${etichettaFase(f.nome)}</th>`).join('')}${gen ? '<th>Fase finale</th><th class="n" title="Posizione dopo i turni svizzeri">Sv.</th>' : ''}</tr>`;
   const cats = (t.categorie || []).filter(c => t.atleti.some(a => a.cat === c.id));
   let catSel = el.dataset.cat || '';
@@ -966,7 +967,7 @@ function renderClassifica() {
   const scelta = `<div class="vist" role="group" aria-label="Vista"><button data-vis="tabella" aria-pressed="${vis === 'tabella'}">Tabella</button><button data-vis="andamento" aria-pressed="${vis === 'andamento'}">Andamento</button></div>`;
   if (vis === 'andamento') {
     el.innerHTML = `<div class="row sp"><div><h2 class="head2" style="margin-top:0">Andamento della classifica</h2>
-      <p class="sub">Posizione di ogni atleta dopo ciascuno dei ${n} turni giocati.</p></div><div class="row">${scelta}</div></div>
+      <p class="sub">Posizione di ogni atleta dopo ciascuno dei ${n} turni giocati${t.finale ? ' e nella classifica finale con il tabellone' : ''}.</p></div><div class="row">${scelta}</div></div>
       ${Comune.andamento(t, { sel: el.dataset.sceltoCl, nome: id => nomeDi(t, id) })}`;
     return;
   }

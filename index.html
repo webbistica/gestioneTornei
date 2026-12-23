@@ -366,7 +366,7 @@ function renderClassifica() {
   const n0 = T.turni.length;
   const scelta = n0 ? `<div class="vist" role="group" aria-label="Vista" style="margin:0 0 12px"><button data-vis="tabella" aria-pressed="${visCl === 'tabella'}">Tabella</button><button data-vis="andamento" aria-pressed="${visCl === 'andamento'}">Andamento</button></div>` : '';
   if (n0 && visCl === 'andamento') {
-    $('app').innerHTML = `<h2 class="head2">Andamento</h2><p class="sub">Posizione di ogni atleta dopo ciascuno dei ${n0} turni.</p>${scelta}
+    $('app').innerHTML = `<h2 class="head2">Andamento</h2><p class="sub">Posizione di ogni atleta dopo ciascuno dei ${n0} turni${T.finale ? ' e nella classifica finale' : ''}.</p>${scelta}
       ${Comune.andamento(T, { sel: selCl, nome: id => nick(id) || nomeDi(id), mio: mio && !mio.daVerificare ? mio.a : null })}`;
     return;
   }
